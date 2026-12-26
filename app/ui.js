@@ -17,6 +17,8 @@ const PATHS = {
   web: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18',
   phone: 'M6 3h4l2 5-3 2c1 2 3 4 5 5l2-3 5 2v4c0 2-1 3-3 3C10 21 3 14 3 6c0-2 1-3 3-3z',
   bell: 'M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4',
+  min: 'M6 12h12', max: 'M6 6h12v12H6z', close: 'M6 6l12 12M18 6L6 18',
+  look: 'M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.5 15.5L21 21', tick: 'M4 12.5l5 5L20 6.5',
   mute: 'M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM3 3l18 18',
 };
 export function icon(name) {

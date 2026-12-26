@@ -209,9 +209,9 @@ function raise(w) {
 function windowEl(w, i) {
   const el = h('section.win', { id: 'win-' + w.app, 'aria-label': APPS[w.app], onpointerdown: () => raise(w) },
     h('header', { onpointerdown: e => drag(e, el, w), ondblclick: () => { w.full = !w.full; place(el, w, i + 1); } }, h('h2', null, APPS[w.app]),
-      h('button', { type: 'button', 'aria-label': 'Minimize ' + APPS[w.app], onclick() { w.min = true; drawAll(); } }, '–'),
-      h('button.max', { type: 'button', 'aria-label': 'Resize ' + APPS[w.app], onclick() { w.full = !w.full; place(el, w, i + 1); } }, '□'),
-      h('button', { type: 'button', 'aria-label': 'Close ' + APPS[w.app], onclick() { S.wins = S.wins.filter(x => x !== w); drawAll(); } }, '×')),
+      h('button', { type: 'button', 'aria-label': 'Minimize ' + APPS[w.app], onclick() { w.min = true; drawAll(); } }, icon('min')),
+      h('button.max', { type: 'button', 'aria-label': 'Resize ' + APPS[w.app], onclick() { w.full = !w.full; place(el, w, i + 1); } }, icon('max')),
+      h('button', { type: 'button', 'aria-label': 'Close ' + APPS[w.app], onclick() { S.wins = S.wins.filter(x => x !== w); drawAll(); } }, icon('close'))),
     h('div.body', null, VIEW[w.app]()));
   if (i === S.wins.length - 1) el.classList.add('front');
   place(el, w, i + 1);
@@ -292,12 +292,19 @@ function phoneView() {
 const VIEW = { mail: mailView, web: webView, phone: phoneView };
 
 // ---- start and report ----
+const STEPS = [
+  ['look', 'Check', 'See who sent it and where the links go.'],
+  ['phone', 'Ask', 'Call someone Rosa knows, or write back.'],
+  ['tick', 'Decide', 'Mark it real or a scam.'],
+];
 function lockView() {
-  return h('div.lock', null, h('div.card', null, h('h1', null, 'Can you get through Rosa’s inbox?'),
-    h('p', null, `You are ${ROSA.name}, ${ROSA.about}, with ${money(ROSA.balance)} in the bank. Emails are about to arrive. Some are real and some are scams, and mistakes cost money either way.`),
-    h('ul', null, h('li', null, 'Show the sender’s address, and point at a link to see where it really goes.'), h('li', null, 'Look things up in the browser, or call a number Rosa already has.'), h('li', null, 'Reply if you dare. Claude plays whoever is on the other end.')),
-    h('div.row', null, h('button.btn.go', { type: 'button', id: 'start', onclick: () => begin(1, DAY1) }, 'Turn on the computer')),
-    h('p.soft.small', null, 'Everyone here is made up. Never type your own details. In the US, report real scams at ', h('a', { href: 'https://reportfraud.ftc.gov' }, 'reportfraud.ftc.gov'), '.')));
+  return h('div.lock', null, h('div.card', null,
+    h('span.avatar', { 'aria-hidden': 'true' }, 'R'),
+    h('h1', null, 'Can you get through Rosa’s inbox?'),
+    h('p.lead', null, 'Some emails are real. Some are scams. Mistakes cost money.'),
+    h('ol.steps', null, STEPS.map(([i, name, text]) => h('li', null, tile(i), h('b', null, name), h('span', null, text)))),
+    h('button.btn.go', { type: 'button', id: 'start', onclick: () => begin(1, DAY1) }, 'Start'),
+    h('p.soft.small', null, 'Everything here is made up. Never type your own details.')));
 }
 function reportView() {
   const r = tally(S.set.mails, S.box, S.balance);
@@ -349,9 +356,9 @@ function drawBar() {
   bar.hidden = S.screen !== 'desk';
   const n = score(S.set.mails, S.box);
   const front = S.wins.findLast(w => !w.min)?.app, unread = mails().filter(m => !box(m.id).read).length;
-  keeping(bar, () => bar.replaceChildren(...Object.entries(APPS).map(([a, n]) => h('button', { type: 'button', id: 'bar-' + a, 'aria-label': n, 'aria-pressed': String(front === a), onclick: () => { const w = S.wins.find(x => x.app === a); if (w && !w.min && front === a) { w.min = true; drawAll(); } else openApp(a); } }, icon(a), h('span', null, n), a === 'mail' && unread > 0 && h('span.n', { 'aria-label': unread + ' unread' }, String(unread)))),
+  keeping(bar, () => bar.replaceChildren(...Object.entries(APPS).map(([a, n]) => h('button', { type: 'button', id: 'bar-' + a, title: n, 'aria-label': n, 'aria-pressed': String(front === a), onclick: () => { const w = S.wins.find(x => x.app === a); if (w && !w.min && front === a) { w.min = true; drawAll(); } else openApp(a); } }, tile(a), a === 'mail' && unread > 0 && h('span.n', { 'aria-label': unread + ' unread' }, String(unread)))),
     ...(dayDone() ? [h('button.done', { type: 'button', id: 'finish', onclick: finish }, 'See your report')] : []),
-    h('span.gap'), h('span.score', { id: 'score', role: 'img', 'aria-label': `${n.right} right, ${n.wrong} wrong, ${n.left} to go` }, h('b.yes', null, '✓ ' + n.right), h('b.no', null, '✕ ' + n.wrong), h('span.togo', null, n.left + ' to go')),
+    h('span.gap'), h('span.score', { id: 'score', role: 'img', 'aria-label': `${n.right} right, ${n.wrong} wrong, ${n.left} to go` }, h('b.yes', null, icon('tick'), String(n.right)), h('b.no', null, icon('close'), String(n.wrong)), h('span.togo', null, n.left + ' to go')),
     h(S.balance < ROSA.balance ? 'span.cash.hit' : 'span.cash', { title: 'Rosa’s bank balance' }, money(S.balance)),
     h('button', { type: 'button', id: 'mute', 'aria-pressed': String(S.muted), 'aria-label': S.muted ? 'Turn sound on' : 'Turn sound off', onclick() { S.muted = !S.muted; drawBar(); } }, icon(S.muted ? 'mute' : 'bell')),
     h('span', { id: 'clock' }, clock())));
