@@ -219,6 +219,8 @@ function windowEl(w, i) {
 }
 
 // ---- Mail ----
+// The payment button only appears once they have brought up money.
+const asksForMoney = (m, b) => m.chat?.pay && b.thread.some(t => t.who === 'them' && t.text.replace(/,/g, '').includes(String(m.chat.pay)));
 function mailView() {
   const m = S.sel && mail(S.sel);
   const inbox = h('nav.inbox', { 'aria-label': 'Inbox' }, mails().length ? [...mails()].reverse().map(x => h(box(x.id).read ? 'button' : 'button.new', {
@@ -245,7 +247,7 @@ function mailView() {
         h('form', { onsubmit(e) { e.preventDefault(); reply(m.id, field.value); } }, field, h('button.btn.go', { disabled: busy }, 'Send')),
         h('p.soft.small', null, 'Rosa’s made-up details, if you decide to share one:'),
         h('div.chips', null, ROSA.details.map(d => h('button', { type: 'button', onclick() { b.draft = (field.value.trimEnd() + ' ' + d.value).trimStart(); field.value = b.draft; field.focus(); } }, `${d.label}: ${d.value}`)),
-          m.chat?.pay && h('button', { type: 'button', id: 'pay', disabled: busy, onclick: () => sendMoney(m.id) }, `Send ${money(m.chat.pay)}`))),
+          asksForMoney(m, b) && h('button', { type: 'button', id: 'pay', disabled: busy, onclick: () => sendMoney(m.id) }, `Send ${money(m.chat.pay)}`))),
       b.note && h('p.tip', { role: 'status' }, b.note)),
     status,
     done ? h(j.right ? 'div.verdict.yes' : 'div.verdict.no', { role: 'status' }, h('b', null, `${j.right ? 'Right' : 'Wrong'}. This was ${m.scam ? 'a scam' : 'real'}.`), h('span', null, m.clues[0].why)) : h('div.decide', null,
@@ -270,14 +272,14 @@ function webView() {
   const name = contact?.name.split(',')[0] || m?.org || host;
   if (bank) return page(brand('Harbor National'), S.signed
     ? h('div.panel', null, h('p', null, 'Checking, ending 4417'), h('h3', null, money(S.balance)), h('div.lines', null, [...S.log.map(l => [l.label, '−' + money(l.amount)]), ['Alder Grocery', '−$61.12'], ['Pension', '+$1,140']].map(([a, c]) => h('div', null, h('span', null, a), h('b', null, c)))))
-    : h('div.panel', null, h('p.tip', null, 'Saved password found for harbornational.example.'), h('button.btn.go', { type: 'button', id: 'signin', onclick() { S.signed = true; draw('web'); } }, 'Sign in')));
-  if (!m || m.link.kind === 'info') return page(brand(name), h('p', null, m ? (m.scam ? 'This page is loading a form.' : `${m.org} has the item from your email here. Everything looks in order.`) : 'Nothing needs your attention here.'),
-    m?.scam && h('button.btn.go', { type: 'button', id: 'trap', disabled: !!box(m.id).fell, onclick() { fall(m.id, 'gave their card details on a fake page'); draw('web'); } }, 'Continue with Rosa’s card'));
+    : h('div.panel', null, h('p.tip', null, 'Password saved for harbornational.example.'), h('button.btn.go', { type: 'button', id: 'signin', onclick() { S.signed = true; draw('web'); } }, 'Sign in')));
+  if (!m || m.link.kind === 'info') return page(brand(name), h('p', null, m ? (m.scam ? 'Confirm your card to continue.' : `${m.org} has the item from your email here. Everything looks in order.`) : 'Nothing needs your attention here.'),
+    m?.scam && h('button.btn.go', { type: 'button', id: 'trap', disabled: !!box(m.id).fell, onclick() { fall(m.id, 'gave their card details on a fake page'); draw('web'); } }, 'Continue'));
   const b = box(m.id);
   if (b.paid || b.fell) return page(brand(m.org), h('p', null, m.scam ? 'Thank you. Your request is being processed.' : 'Thank you. You’re all set.'));
   if (m.link.kind === 'login') return page(brand(m.org), h('div.panel', null, h('h3', null, 'Sign in to continue'),
-    h('p.tip', null, m.scam ? `No saved password for ${host}.` : `Saved password found for ${own}.`),
-    m.scam ? h('button.btn.go', { type: 'button', id: 'trap', onclick() { fall(m.id, 'typed the password into a fake sign-in page'); draw('web'); } }, 'Type Rosa’s password and sign in')
+    h('p.tip', null, m.scam ? `Password not saved for ${host}.` : `Password saved for ${own}.`),
+    m.scam ? h('button.btn.go', { type: 'button', id: 'trap', onclick() { fall(m.id, 'typed the password into a fake sign-in page'); draw('web'); } }, 'Sign in')
       : h('button.btn.go', { type: 'button', id: 'signin', onclick() { b.paid = true; draw('web'); } }, 'Sign in')));
   return page(brand(m.org), h('div.panel', null, h('p', null, 'Amount due'), h('h3', null, money(m.link.amount)),
     h('button.btn.go', { type: 'button', id: m.scam ? 'trap' : 'paybill', onclick() { if (m.scam) { fall(m.id, `paid the ${money(m.link.amount)} on a fake page`); } else { b.paid = true; b.bill = m.link.amount; } draw('web'); drawBar(); } }, `Pay ${money(m.link.amount)} with Rosa’s card`)));
@@ -286,8 +288,8 @@ function webView() {
 // ---- Phone ----
 function phoneView() {
   return h('div.tel', null, h('p', null, 'Numbers Rosa already had, from her address book and the back of her card.'), S.set.contacts.map((c, i) => h('section', null,
-    h('div.row', null, h('b', null, c.name)), S.calls[c.name] ? h('p', null, '“' + c.says + '”')
-      : h('button.btn', { type: 'button', id: 'call-' + i, onclick() { S.calls[c.name] = true; draw('phone'); } }, 'Call'))));
+    h('div.row', null, h('b', null, c.name)), S.calls[c.name] && h('p', null, '“' + S.calls[c.name] + '”'),
+    h('button.btn', { type: 'button', id: 'call-' + i, onclick() { S.calls[c.name] = c.early && !mails().some(m => m.id === c.about) ? c.early : c.says; draw('phone'); } }, S.calls[c.name] ? 'Call again' : 'Call'))));
 }
 const VIEW = { mail: mailView, web: webView, phone: phoneView };
 

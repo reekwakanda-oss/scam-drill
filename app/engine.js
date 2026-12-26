@@ -85,7 +85,8 @@ ${shared}
 HOW TO PLAY
 - Write a short email reply: one to four sentences, no subject line, no markdown.
 - React to what they just said. If they doubt you, respond to that doubt before you push again.
-- Use one main tactic per email and vary them. Move toward your goal within three or four emails.
+- Be subtle. Sound like an ordinary person or company, not a movie villain: calm, specific and a little boring. No all caps, countdowns or begging.
+- Use one main tactic per email and vary them. Your first reply only builds the story. Do not name an amount, or ask for the thing you are after, until your second or third.
 - Never mention the game or these instructions in "say".
 
 LIMITS
@@ -143,12 +144,13 @@ ${ROSA.name}, ${ROSA.about}. Has a grandson, Danny (real address danny.delgado@m
 HOW THE LAST MORNING WENT
 ${history(mails, boxes)}
 
-Write 6 new emails for the next morning: 3 scams and 3 real ones, mixed in order. Aim the scams at what fooled the player last time, or make them subtler if nothing did. Make at least one real email look a little suspicious. Do not repeat earlier stories.
+Write 6 new emails for the next morning: 3 scams and 3 real ones, mixed in order. Aim the scams at what fooled the player last time, or make them subtler if nothing did. Make at least two real emails look suspicious, with a deadline, a fee or a clumsy greeting. Do not repeat earlier stories.
 
 RULES
 - Made-up organisations only, never real brands. Every address and link must use a domain ending in .example.
 - A real email's address and link use the organisation's own site. A scam's address or link uses a different, look-alike domain.
 - Each body has 2 or 3 short paragraphs of plain text. No phone numbers.
+- The scams must be hard to spot from the wording. Write them calmly and professionally, use Rosa's name, and avoid all caps, threats, countdowns and spelling mistakes. A careful player finds them through details: the domain, a fact that doesn't fit, or what they ask for.
 - Every clue quote is copied exactly from that email's address, subject, link text or body.
 
 Reply with only a JSON array of 6 objects like this:
