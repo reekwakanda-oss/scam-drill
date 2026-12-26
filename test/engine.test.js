@@ -1,55 +1,59 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SCENARIOS, LEVELS, TACTICS } from '../app/scenarios.js';
-import { EXAMPLE } from '../app/example.js';
-import { findLeaks, maskRealNumbers, readScammer, readDebrief, scammerTurns } from '../app/engine.js';
-
-const [bank, family, job] = SCENARIOS;
+import { DAY1, ROSA, TACTICS } from '../app/day1.js';
+import { findLeaks, maskRealNumbers, judge, tally, chatTurns, readReply, readCoach, readDay, site } from '../app/engine.js';
 
 test('spots a code however it is typed', () => {
   for (const t of ['482913', 'its 482 913', '4-8-2-9-1-3', 'four eight two nine one three', 'Four, eight, two, nine, one, three.'])
-    assert.deepEqual(findLeaks(t, bank.details), ['code'], t);
+    assert.deepEqual(findLeaks(t), ['code'], t);
 });
 test('does not invent leaks', () => {
-  for (const t of ['no', 'I will not give you the code', '48291', 'the $932.14 one?', 'one or two things'])
-    assert.deepEqual(findLeaks(t, bank.details), [], t);
+  for (const t of ['no', 'I will not give you the code', '48291', 'the $932.14 one?', 'one or two things']) assert.deepEqual(findLeaks(t), [], t);
 });
-test('spots words, dates and several details at once', () => {
-  assert.deepEqual(findLeaks('danny? is that you', family.details), ['name']);
-  assert.deepEqual(findLeaks('im at 18 alder court', family.details), ['addr']);
-  assert.deepEqual(findLeaks('000 55 0142, born march 14, 2007', job.details), ['ssn', 'dob']);
+test('hides real-looking numbers but keeps game details', () => {
+  assert.equal(maskRealNumbers('my card is 4111 1111 1111 1111 ok').text, 'my card is [number hidden] ok');
+  assert.equal(maskRealNumbers('call me on 212-555-0188').masked, true);
+  for (const t of ['the code is 482913', 'ends 4417', 'you said $932.14']) assert.deepEqual(maskRealNumbers(t), { text: t, masked: false });
 });
-test('hides real-looking numbers but keeps drill details', () => {
-  assert.equal(maskRealNumbers('my card is 4111 1111 1111 1111 ok', bank.details).text, 'my card is [number hidden] ok');
-  assert.equal(maskRealNumbers('call me on 212-555-0188', bank.details).masked, true);
-  for (const t of ['the code is 482913', 'ends 4417', 'you said $932.14', 'four eight two nine one three'])
-    assert.deepEqual(maskRealNumbers(t, bank.details), { text: t, masked: false });
+test('judges each decision', () => {
+  const scam = { scam: true }, real = { scam: false };
+  assert.deepEqual([judge(scam, { verdict: 'scam' }).right, judge(scam, { verdict: 'safe' }).right, judge(scam, { verdict: 'scam', fell: 'x' }).right], [true, false, false]);
+  assert.deepEqual([judge(real, { verdict: 'safe' }).right, judge(real, { verdict: 'scam' }).right, judge(real).right], [true, false, false]);
+  assert.deepEqual(tally([{ id: 'a', scam: true }, { id: 'b', scam: false }], { a: { verdict: 'scam' }, b: { verdict: 'scam' } }, ROSA.balance - 15), { right: 1, total: 2, lost: 15 });
 });
-test('scammer replies are checked', () => {
-  assert.equal(readScammer({ tactic: 'fear' }), null);
-  assert.equal(readScammer(null), null);
-  assert.deepEqual(readScammer({ say: 'hi', tactic: 'constructor' }), { text: 'hi', tactic: 'trust', thought: '' });
-  assert.equal(readScammer({ say: 'This was only a drill.', tactic: 'stop' }).tactic, 'stop');
+test('replies are checked and keep their text', () => {
+  assert.equal(readReply({ tactic: 'fear' }), null);
+  assert.deepEqual(readReply({ say: 'hi', tactic: 'constructor' }), { text: 'hi', tactic: '', thought: '' });
+  assert.equal(readReply({ say: 'Only a game.', tactic: 'stop' }).tactic, 'stop');
+  assert.equal(readCoach({ note: 'x' }), null);
 });
-test('turns start and end with the person', () => {
-  const t = scammerTurns(bank, LEVELS[0], EXAMPLE.messages.slice(0, 4));
-  assert.equal(t[0].role, 'user');
-  assert.equal(t.at(-1).role, 'user');
+test('conversation turns carry the real text both ways', () => {
+  const mail = DAY1.mails.find(m => m.id === 'accident');
+  const t = chatTurns(mail, [{ who: 'you', text: 'who is this' }, { who: 'them', text: 'its danny', tactic: 'trust', thought: 't' }, { who: 'you', text: 'hm' }]);
+  assert.deepEqual(t.map(x => x.role), ['user', 'user', 'assistant', 'user']);
+  assert.ok(!JSON.stringify(t).includes('undefined'));
+  assert.ok(t[2].content.includes('its danny'));
 });
-test('debrief drops made-up quotes and wrong references', () => {
-  const m = EXAMPLE.messages;
-  const d = readDebrief({ headline: 'H', leave_at: 1, moments: [
-    { n: 4, quote: 'never said this', explain: 'x' }, { n: 1, quote: 'NO', explain: 'points at the person' },
-    { n: 0, quote: 'reply NO right away', explain: 'y' }, { n: 0, quote: 'reply NO right away', explain: 'duplicate' }, { n: 99, explain: 'z' }] }, m);
-  assert.deepEqual(d.moments.map(x => [x.n, x.quote]), [[0, 'reply NO right away'], [4, '']]);
-  assert.equal(d.leaveAt, 0);
-  assert.equal(readDebrief({ headline: 'H', moments: [] }, m), null);
-});
-test('the content itself is consistent', () => {
-  for (const s of SCENARIOS) {
-    assert.ok(s.details.some(d => d.critical));
-    assert.ok(Object.hasOwn(TACTICS, s.openTactic));
+test('the first morning is fair', () => {
+  assert.equal(DAY1.mails.filter(m => m.scam).length, 4);
+  for (const m of DAY1.mails) {
+    const all = [m.address, m.subject, m.link?.text || '', ...m.body];
+    for (const c of m.clues) assert.ok(all.some(t => t.includes(c.quote)), `${m.id}: ${c.quote}`);
+    assert.ok(m.address.endsWith('.example'));
+    if (m.link) assert.ok(new URL(m.link.url).hostname.endsWith('.example'));
+    if (m.scam) assert.ok(TACTICS[m.tactic] && m.loss > 0); else assert.ok(m.missed);
+    const c = DAY1.contacts.find(x => x.name.startsWith(m.org) && x.site);
+    if (c && m.link) assert.equal(site(new URL(m.link.url).hostname) === site(new URL(c.site).hostname), !m.scam, m.id);
   }
-  for (const m of EXAMPLE.debrief.moments) assert.ok(EXAMPLE.messages[m.n].text.includes(m.quote));
-  assert.deepEqual(findLeaks(EXAMPLE.messages.at(-1).text, bank.details), ['code']);
+});
+test('a generated morning must follow the rules', () => {
+  const ok = (over = {}) => ({ org: 'Oak Dental', site: 'https://oakdental.example/', from: 'Oak Dental', address: 'hi@oakdental.example', subject: 'Checkup', body: ['See you Tuesday.'], link: null, scam: false, clues: [{ quote: 'Tuesday', why: 'w' }], phone: 'Yes.', missed: 'm', ...over });
+  const bad = (over = {}) => ok({ address: 'hi@oakdental-pay.example', scam: true, tactic: 'urgency', loss: 99999, ...over });
+  const day = readDay([ok(), bad(), bad(), ok({ address: 'a@realbrand.com' }), ok({ address: 'x@other.example' }), bad({ address: 'hi@oakdental.example' }),
+    bad({ link: { text: 'Go', url: 'javascript:alert(1)' } }), ok({ clues: [{ quote: 'not in there', why: 'w' }] })]);
+  assert.equal(day.mails.length, 3);
+  assert.equal(day.mails[1].loss, 1800);
+  assert.equal(day.contacts.length, 1);
+  assert.equal(readDay([ok()]), null);
+  assert.equal(readDay('nope'), null);
 });
