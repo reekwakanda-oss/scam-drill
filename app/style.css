@@ -101,6 +101,12 @@ svg{display:block}a{color:var(--blue)}
 .panel{border:1px solid var(--line);border-radius:16px;padding:24px;display:grid;gap:14px;width:100%;max-width:430px;background:var(--raise)}
 .panel h3{font-size:20px}.big{font-size:34px;font-weight:700;letter-spacing:-.02em;line-height:1.1}
 .thanks>span{width:48px;height:48px;border-radius:50%;background:#168350;color:#fff;display:grid;place-items:center}.thanks svg{width:24px;height:24px}
+.code{font-size:30px;font-weight:700;letter-spacing:.06em;text-align:center;border:2px solid var(--blue);border-radius:12px;padding:12px;font-variant-numeric:tabular-nums}
+.keys{padding:0;list-style:none;display:grid;gap:10px;counter-reset:k}.keys li{display:flex;align-items:center;gap:8px;counter-increment:k}.keys li::before{content:counter(k);width:26px;height:26px;border-radius:50%;background:var(--tint);color:var(--blue);display:grid;place-items:center;font-weight:700;font-size:14px;margin-right:4px}
+kbd{font:600 14px/1 Figtree,sans-serif;border:1px solid var(--line);border-bottom-width:3px;border-radius:8px;padding:7px 11px;background:var(--bg)}
+.appname{display:flex;gap:13px;align-items:center}.appname .face{width:44px;height:44px}.appname h3{font-size:19px}
+.grants{list-style:none;padding:0;display:grid;gap:10px}.grants li{display:flex;gap:10px;align-items:center}.grants svg{width:18px;height:18px;color:var(--blue);flex:none}
+.oncall{display:flex;align-items:center;gap:10px;font-weight:600}.oncall .ico{width:30px;height:30px;border-radius:50%}.oncall svg{width:15px;height:15px}
 .lines{display:grid}.lines div{display:flex;justify-content:space-between;gap:16px;padding:10px 0;border-top:1px solid var(--line)}
 .lines b{font-weight:600;white-space:nowrap}
 .tel{padding:18px 20px;display:grid}.tel>p{color:var(--soft);padding-bottom:14px}
@@ -141,8 +147,8 @@ svg{display:block}a{color:var(--blue)}
 .pic{position:relative;align-self:center;justify-self:center;width:min(500px,84%)}
 .mock{background:var(--bg);border-radius:18px;overflow:hidden;box-shadow:var(--edge),var(--lift)}
 .mock header{display:flex;align-items:center;gap:10px;padding:10px 16px;background:var(--pane);border-bottom:1px solid var(--line);font-weight:600;font-size:15px}.mock header .ico{width:26px;height:26px;border-radius:8px}.mock header svg{width:16px;height:16px}
-.mock .letter{padding:24px 26px 30px}.pic .from{border:0;padding-bottom:0}
-.callout{position:absolute;right:-34px;top:208px;display:flex;gap:12px;align-items:center;background:#0f2c66;color:#fff;border-radius:14px;padding:12px 18px 12px 14px;box-shadow:var(--lift);font-size:14px;line-height:1.35}.callout::before{content:"";position:absolute;top:-7px;left:26px;width:16px;height:16px;background:inherit;transform:rotate(45deg);border-radius:3px}
+.mock .url div{padding:9px 16px}.pad{padding:26px 26px 64px}.pad .panel{max-width:none}
+.callout{position:absolute;right:-44px;top:80px;display:flex;gap:12px;align-items:center;background:#0f2c66;color:#fff;border-radius:14px;padding:12px 18px 12px 14px;box-shadow:var(--lift);font-size:14px;line-height:1.35}.callout::before{content:"";position:absolute;top:22px;left:-6px;width:16px;height:16px;background:inherit;transform:rotate(45deg);border-radius:3px}
 .callout svg{width:22px;height:22px;flex:none}.callout b{display:block;font-weight:600;font-size:15px}.callout span span{opacity:.85}
 .pic .toast{position:absolute;left:-34px;bottom:-46px;width:290px;animation:none}
 mark{background:var(--mark);color:inherit;border-radius:4px;padding:1px 2px}

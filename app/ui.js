@@ -47,7 +47,8 @@ const BRANDS = {
   Northlane: NORTH, 'Northlane IT': NORTH, 'Northlane HR': NORTH,
   Filedeck: ['#5b3fd6', '<path d="M4 8.5 12 4.5l8 4-8 4z" fill="#fff"/><path d="M4 12.3l8 4 8-4" fill="none" stroke="#fff" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/><path d="M4 16l8 4 8-4" fill="none" stroke="#b9a8ff" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/>'],
   'City Power': ['#0c7a5b', '<path d="M13.5 3 5.5 13.5H11L9.8 21l8.7-11.2h-5.7z" fill="#fff"/>'],
-  'Oakline Print': ['#b4431f', '<circle cx="9" cy="10" r="5" fill="#fff"/><circle cx="15" cy="10" r="5" fill="#ffd1bd" fill-opacity=".85"/><circle cx="12" cy="15" r="5" fill="#ff9c78" fill-opacity=".85"/>'],
+  'Marlow Hall': ['#8a2f4f', '<path d="M12 3.5 3.5 8.5h17z" fill="#fff"/><path d="M5.5 10.5v6.5M10 10.5v6.5M14 10.5v6.5M18.5 10.5v6.5" stroke="#fff" stroke-width="2.1"/><path d="M3.5 19.5h17" stroke="#ffc2d4" stroke-width="2.2" stroke-linecap="round"/>'],
+  Billwell: ['#0b6fa4', '<path d="M6 3.5h12v17l-3-2-3 2-3-2-3 2z" fill="#fff"/><path d="M9 8.5h6M9 12.5h6" stroke="#0b6fa4" stroke-width="1.8" stroke-linecap="round"/>'],
 };
 const HUES = ['#1f6feb', '#0b7f86', '#7a3fc4', '#b03a6b', '#2f7d3b', '#a35a10', '#44556f'];
 export const colorOf = name => (Object.hasOwn(BRANDS, name) && BRANDS[name][0]) || HUES[[...String(name)].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 9973, 7) % HUES.length];

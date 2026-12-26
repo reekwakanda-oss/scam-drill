@@ -1,4 +1,4 @@
-import { DAY1, PLAYER, PORTAL, TACTICS } from './day1.js';
+import { DAY1, PLAYER, PORTAL, TACTICS, METHODS } from './day1.js';
 import { MAX_REPLIES, money, findLeaks, maskRealNumbers, judge, tally, settled, score, chatTurns, readReply, coachPrompt, readCoach, nextDayPrompt, readDay } from './engine.js';
 import { h, icon, tile, logo, face, colorOf, isBrand, ring, ping, unlockSound, marked } from './ui.js';
 
@@ -7,7 +7,7 @@ const APPS = { mail: 'Mail', web: 'Browser', phone: 'Phone' };
 const GAP = 22, CLEAR = 4;   // seconds between emails, and after the inbox is clear
 
 // ---- state: plain JSON, so an update to the page can restore it ----
-const fresh = (day = 1, set = DAY1) => ({ v: 2, screen: 'lock', day, set, t: 0, nextAt: 2, came: 0, box: {}, sel: null, balance: PLAYER.budget, log: [], calls: {}, wins: [], url: null, signed: false, coach: null, muted: false });
+const fresh = (day = 1, set = DAY1) => ({ v: 3, screen: 'lock', day, set, t: 0, nextAt: 2, came: 0, box: {}, sel: null, balance: PLAYER.budget, log: [], calls: {}, wins: [], url: null, signed: false, coach: null, muted: false });
 let S = fresh();
 let run = 0;                       // goes up when a day ends or restarts, so late answers are ignored
 const pending = new Set();         // emails waiting for a live reply
@@ -116,8 +116,8 @@ async function sendMoney(id) {
 }
 async function answer(id, m, b, mine, leaks) {
   if (m.scam && leaks.includes('code')) {
-    b.thread.push({ who: 'sys', text: 'You sent the security code. They stopped replying.' });
-    b.over = true; fall(id, 'sent the security code'); return draw('mail');
+    b.thread.push({ who: 'sys', text: m.chat.voice ? 'You read out the security code. They hung up.' : 'You sent the security code. They stopped replying.' });
+    b.over = true; fall(id, m.chat.voice ? 'read out your security code' : 'sent the security code'); return draw('mail');
   }
   pending.add(id); draw('mail');
   try {
@@ -130,8 +130,9 @@ async function answer(id, m, b, mine, leaks) {
     if (r.tactic === 'stop') { b.thread.push({ who: 'sys', text: r.text }); b.over = true; }
     else {
       b.thread.push({ who: 'them', ...r });
-      if (b.thread.filter(t => t.who === 'you').length >= MAX_REPLIES) { b.over = true; b.thread.push({ who: 'sys', text: 'They have stopped replying.' }); }
-      if (S.screen === 'desk' && !settled(b)) toast(m.from, 'Re: ' + m.subject, 'mail', () => openMail(id), m);
+      if (b.thread.filter(t => t.who === 'you').length >= MAX_REPLIES) { b.over = true; b.thread.push({ who: 'sys', text: m.chat.voice ? 'They hung up.' : 'They have stopped replying.' }); }
+      const watching = S.sel === id && S.wins.findLast(w => !w.min)?.app === 'mail';
+      if (S.screen === 'desk' && !settled(b) && !watching) toast(m.from, 'Re: ' + m.subject, 'mail', () => openMail(id), m);
     }
   } catch (e) {
     if (mine !== run) return;
@@ -236,13 +237,14 @@ function mailView() {
   if (!m) return h('div.mailapp', null, inbox, h('div.read', null, h('div.none', null, logo(), h('p', null, mails().length ? 'Choose an email to read it.' : 'Your first email is on its way.'))));
   const b = box(m.id), busy = pending.has(m.id), done = settled(b), j = done && judge(m, b);
   const status = h('div.status', { id: 'status' }, hint);
-  const show = () => { b.hovered = true; hint = 'Opens ' + m.link.url; status.textContent = hint; };
+  const voice = m.chat?.voice, dial = () => { b.replying = true; if (!b.thread.length) b.thread.push({ who: 'them', text: m.chat.hello, tactic: 'trust', thought: 'Sound like any other call center, so they relax.' }); draw('mail'); document.getElementById('reply')?.focus(); };
+  const show = () => { b.hovered = true; hint = voice ? 'Calls ' + voice : 'Opens ' + m.link.url; status.textContent = hint; };
   let touch = false;
   const link = m.link && h('button.link', { type: 'button', id: 'link', disabled: done, onpointerenter: e => { if (e.pointerType === 'mouse') show(); }, onfocus: e => { if (e.target.matches(':focus-visible')) show(); },
     onpointerleave: e => { if (e.pointerType === 'mouse') { hint = ''; status.textContent = ''; } }, onpointerdown: e => { touch = e.pointerType !== 'mouse'; },
-    onclick() { if (touch && !hint) { show(); status.textContent = hint + ' (tap again to open it)'; return; } S.url = m.link.url; b.opened = true; openApp('web'); } }, m.link.text);
+    onclick() { if (voice) return dial(); if (touch && !hint) { show(); status.textContent = hint + ' (tap again to open it)'; return; } S.url = m.link.url; b.opened = true; openApp('web'); } }, m.link.text);
   if (link) link.style.background = colorOf(m.org);
-  const field = h('input', { id: 'reply', value: b.draft, maxlength: 600, autocomplete: 'off', placeholder: 'Write back as Sam', 'aria-label': 'Your reply', oninput: e => { b.draft = e.target.value; } });
+  const field = h('input', { id: 'reply', value: b.draft, maxlength: 600, autocomplete: 'off', placeholder: voice ? 'Say something as Sam' : 'Write back as Sam', 'aria-label': 'Your reply', oninput: e => { b.draft = e.target.value; } });
   const designed = m.link || isBrand(m.org);
   return h('div.mailapp.open', null, inbox, h('div.read', null,
     h('div.letter', { 'data-keep': 'letter-' + m.id },
@@ -252,9 +254,9 @@ function mailView() {
         h('button.tiny', { type: 'button', id: 'addr', 'aria-expanded': String(!!b.sender), onclick() { b.sender = !b.sender; draw('mail'); } }, b.sender ? 'Hide address' : 'Show address'),
         b.sender && h('span.addr', null, m.address)),
       h(designed ? 'div.msg.sheet' : 'div.msg', null, designed && h('div.brand', null, face(m.org, true), m.org), m.body.map(p => h('p', null, p)), link && h('div', null, link)),
-      (b.replying || b.thread.length > 0) && h('div.thread', { 'aria-label': 'Conversation' }, b.thread.map(t => h('div.' + t.who, null, t.text)), busy && h('div.them.typing', { role: 'status', 'aria-label': `${m.from} is writing` }, h('i'), h('i'), h('i'))),
+      (b.replying || b.thread.length > 0) && h('div.thread', { 'aria-label': 'Conversation' }, voice && h('p.oncall', null, tile('phone'), `${b.over || done ? 'Call ended' : 'On a call'}: ${voice}`), b.thread.map(t => h('div.' + t.who, null, t.text)), busy && h('div.them.typing', { role: 'status', 'aria-label': `${m.from} is writing` }, h('i'), h('i'), h('i'))),
       b.replying && !b.over && !done && h('div.reply', null,
-        h('form', { onsubmit(e) { e.preventDefault(); reply(m.id, field.value); } }, field, h('button.btn.go', { disabled: busy }, 'Send')),
+        h('form', { onsubmit(e) { e.preventDefault(); reply(m.id, field.value); } }, field, h('button.btn.go', { disabled: busy }, voice ? 'Say' : 'Send')),
         h('p.soft.small', null, 'Sam’s made-up details, if you decide to share one:'),
         h('div.chips', null, PLAYER.details.map(d => h('button', { type: 'button', onclick() { b.draft = (field.value.trimEnd() + ' ' + d.value).trimStart(); field.value = b.draft; field.focus(); } }, `${d.label}: ${d.value}`)),
           asksForMoney(m, b) && h('button.pay', { type: 'button', id: 'pay', disabled: busy, onclick: () => sendMoney(m.id) }, `Pay the ${money(m.chat.pay)}`))),
@@ -263,7 +265,7 @@ function mailView() {
     done ? h(j.right ? 'div.verdict.yes' : 'div.verdict.no', { role: 'status' }, icon(j.right ? 'tick' : 'close'), h('b', null, `${j.right ? 'Right' : 'Wrong'}. This was ${m.scam ? 'a scam' : 'real'}.`), h('span', null, m.clues[0].why)) : h('div.decide', null,
       h('button.btn.real', { type: 'button', id: 'safe', onclick: () => decide(m.id, 'safe') }, icon('tick'), 'It’s real'),
       h('button.btn.fake', { type: 'button', id: 'scam', onclick: () => decide(m.id, 'scam') }, icon('flag'), 'It’s a scam'),
-      !b.replying && h('button.btn', { type: 'button', id: 'write', onclick() { b.replying = true; draw('mail'); document.getElementById('reply')?.focus(); } }, icon('reply'), 'Reply'))));
+      !b.replying && !voice && h('button.btn', { type: 'button', id: 'write', onclick() { b.replying = true; draw('mail'); document.getElementById('reply')?.focus(); } }, icon('reply'), 'Reply'))));
 }
 
 // ---- Browser ----
@@ -272,11 +274,11 @@ function webView() {
   const host = S.url ? new URL(S.url).hostname : '';
   const contact = S.set.contacts.find(c => c.site && new URL(c.site).hostname === host);
   const m = S.url && S.url !== PORTAL && mails().find(x => x.link?.url === S.url);
-  const portal = S.url === PORTAL;
-  const name = portal ? 'Northlane' : m?.org || contact?.name || host || 'New tab';
+  const portal = S.url === PORTAL, ours = host === new URL(PORTAL).hostname;
+  const name = ours ? 'Northlane' : m?.org || contact?.name || host || 'New tab';
   const site = !!S.url;
   const page = (...kids) => {
-    const head = site && h('div.site', null, face(name, true), h('b', null, name), h('span', null, portal ? 'Staff portal' : ''));
+    const head = site && h('div.site', null, face(name, true), h('b', null, name), h('span', null, ours ? 'Staff portal' : ''));
     if (head) head.style.background = colorOf(name);
     return h('div.webapp', null,
       h('div.tabs', null, h('div.tab', null, site ? face(name, true) : tile('web'), h('span', null, name))),
@@ -292,14 +294,21 @@ function webView() {
   if (!m) return page(h('h3', null, 'Welcome back, Sam'), h('p', null, 'Nothing needs your attention here.'));
   const b = box(m.id);
   if (b.paid || b.fell) return page(h('div.panel.thanks', null, h('span', null, icon('tick')), h('h3', null, 'Thank you'), h('p', null, m.scam ? 'Your request is being processed.' : 'You’re all set.')));
+  const trap = (label, how) => h('button.btn.go', { type: 'button', id: 'trap', onclick() { fall(m.id, how); draw('web'); } }, label);
+  const cancel = h('button.btn', { type: 'button', onclick: go(null) }, 'Cancel');
+  if (m.link.kind === 'code') return page(h('div.panel', null, h('h3', null, 'Connect a device'), h('p', null, 'Enter the code shown on the device you want to sign in.'), h('p.code', null, m.link.code),
+    h('p.tip', null, icon('look'), 'The device showing this code will be signed in to your account.'), h('div.row', null, trap('Connect device', 'signed a stranger’s device in to your account'), cancel)));
+  if (m.link.kind === 'paste') return page(h('div.panel', null, h('h3', null, 'Check that you’re human'), h('p', null, 'Complete these steps to continue.'),
+    h('ol.keys', null, [['Press', 'Windows', 'R'], ['Press', 'Ctrl', 'V'], ['Press', 'Enter']].map(([t, ...k]) => h('li', null, t, k.map(x => h('kbd', null, x))))), h('div.row', null, trap('Do these steps', 'pasted a hidden command into your computer'), cancel)));
+  if (m.link.kind === 'consent') return page(grant(m.link.app, trap('Allow', 'gave an unknown app access to your email'), cancel));
   if (m.link.kind === 'info') return page(h('div.panel', null, h('h3', null, m.scam ? 'Confirm your card to continue' : 'Everything looks in order'), h('p', null, m.scam ? 'We need to verify your company card first.' : `The details from your ${m.org} email are listed here.`),
     m.scam && h('button.btn.go', { type: 'button', id: 'trap', onclick() { fall(m.id, 'gave your card details to a fake page'); draw('web'); } }, 'Continue')));
   if (m.link.kind === 'login') return page(h('div.panel', null, h('h3', null, 'Sign in to continue'),
-    h('p.tip', null, icon('lock'), m.scam ? `Password not saved for ${host}` : `Password saved for ${host}`),
+    h('p.tip', null, icon('lock'), m.method === 'lookalike' ? `Password not saved for ${host}` : `Password saved for ${host}`),
     m.scam ? h('button.btn.go', { type: 'button', id: 'trap', onclick() { fall(m.id, 'typed your password into a fake sign-in page'); draw('web'); } }, 'Sign in')
       : h('button.btn.go', { type: 'button', id: 'signin', onclick() { b.paid = true; draw('web'); } }, 'Sign in')));
-  return page(h('div.panel', null, h('p.soft', null, 'Amount due'), h('p.big', null, money(m.link.amount)), h('p.tip', null, 'Company card ending 4417'),
-    h('button.btn.go', { type: 'button', id: m.scam ? 'trap' : 'paybill', onclick() { if (m.scam) { fall(m.id, `paid ${money(m.link.amount)} on a fake page`); } else { b.paid = true; b.bill = m.link.amount; } draw('web'); drawBar(); } }, `Pay ${money(m.link.amount)}`)));
+  return page(h('div.panel', null, h('p.soft', null, 'Amount due'), h('p.big', null, money(m.link.amount)), h('p.tip', null, 'Company card ending 4417'), m.method === 'takeover' && h('p.tip', null, icon('look'), 'This payee’s account was added today. Earlier payments went to a different one.'),
+    h('button.btn.go', { type: 'button', id: m.scam ? 'trap' : 'paybill', onclick() { if (m.scam) { fall(m.id, m.method === 'takeover' ? `approved ${money(m.link.amount)} to the scammer’s account` : `paid ${money(m.link.amount)} on a fake page`); } else { b.paid = true; b.bill = m.link.amount; } draw('web'); drawBar(); } }, `Pay ${money(m.link.amount)}`)));
 }
 
 // ---- Phone ----
@@ -312,20 +321,21 @@ function phoneView() {
 const VIEW = { mail: mailView, web: webView, phone: phoneView };
 
 // ---- start and report ----
+const grant = (app, ...buttons) => h('div.panel', null, h('div.appname', null, face(app, true), h('h3', null, `${app} wants access to your account`)),
+  h('ul.grants', null, ['Read, send and delete your email', 'Open all of your files', 'Stay connected when you’re away'].map(t => h('li', null, icon('tick'), t))), h('div.row', null, buttons));
 const STEPS = [
-  ['look', 'Check', 'See who really sent it and where the links go.'],
+  ['look', 'Check', 'See who sent it, where it leads and what it asks for.'],
   ['phone', 'Ask', 'Call someone you know, or write back.'],
   ['tick', 'Decide', 'Mark it real or a scam.'],
 ];
 // A still picture of the game, made from its own parts. The example isn't one of the emails you get.
 function picture() {
-  const cta = h('span.link', null, 'Choose a delivery day'); cta.style.background = colorOf('Parcel Post');
   return h('div.pic', { 'aria-hidden': 'true' },
-    h('div.mock', null, h('header', null, tile('mail'), 'Mail'), h('div.letter', null, h('h3', null, 'We missed you today'),
-      h('div.from', null, face('Parcel Post', true), h('b', null, 'Parcel Post'), h('time', null, '9:04 AM'), h('span.addr', null, 'service@parcelpost', h('mark', null, '-delivery'), '.example')),
-      h('div.msg.sheet', null, h('div.brand', null, face('Parcel Post', true), 'Parcel Post'), h('p', null, 'We tried to deliver your parcel this morning, but no one was available to sign for it.'), h('div', null, cta)))),
-    h('div.callout', null, icon('look'), h('span', null, h('b', null, 'Not the real address'), 'The company uses parcelpost.example')),
-    h('div.toast', null, face('Dana Brooks'), h('b', null, 'Dana Brooks'), h('span', null, 'Are you free at 2:00?')));
+    h('div.mock', null, h('header', null, tile('web'), 'Browser'),
+      h('div.url', null, h('div', null, icon('lock'), h('span', null, 'https://filedeck.example/allow'))),
+      h('div.pad', null, grant('Calendar Helper', h('span.btn.go', null, 'Allow'), h('span.btn', null, 'Cancel')))),
+    h('div.callout', null, icon('look'), h('span', null, h('b', null, 'Real website. Real padlock.'), 'So what is it asking for?')),
+    h('div.toast', null, face('Dana Brooks'), h('b', null, 'Dana Brooks'), h('span', null, 'Did you just share this with me?')));
 }
 function lockView() {
   return h('div.lock', null, h('div.intro', null,
@@ -344,8 +354,8 @@ function reportView() {
     return h('details', { open: !j.right, id: 'case-' + m.id }, h('summary', null, face(m.org, !!m.link), h('b', null, m.subject), h('span.soft', null, m.from), h(j.right ? 'span.res.r' : 'span.res.w', null, icon(j.right ? 'tick' : 'close'), j.label)),
       h('div.case', null,
         h('div.orig', null, h('p', null, h('b', null, m.from), h('br'), marked(m.address, q)), m.body.map(p => h('p', null, marked(p, q))),
-          m.link && h('p', null, 'Link: ', marked(m.link.text, q), h('br'), h('span.soft', null, 'opens ' + m.link.url))),
-        h('div.why', null, h('h3', null, m.scam ? `The trick: ${TACTICS[m.tactic].toLowerCase()}` : 'Why it was real'), b.fell && h('p.w', null, `You ${b.fell}, and lost ${money(m.loss)}.`), !m.scam && !j.right && h('p.w', null, m.missed),
+          m.link && m.link.kind !== 'call' && h('p', null, 'Link: ', marked(m.link.text, q), h('br'), h('span.soft', null, 'opens ' + m.link.url))),
+        h('div.why', null, h('h3', null, m.scam ? METHODS[m.method][0] : 'Why it was real'), m.scam && h('p', null, METHODS[m.method][1]), b.fell && h('p.w', null, `You ${b.fell}, and lost ${money(m.loss)}.`), !m.scam && !j.right && h('p.w', null, m.missed),
           m.clues.map(c => h('p', null, h('q', null, c.quote), h('br'), c.why))),
         talk.length > 0 && h('div.talk', null, h('h3', null, 'What the scammer was thinking'), talk.map(t => h('div', null, h('p.said', null, t.text), h('p.thought', null, h('b', null, TACTICS[t.tactic] || 'Thinking'), t.thought))))));
   });
@@ -405,7 +415,7 @@ function drawBar() {
 const hot = window.claude?.hot;
 hot?.snapshot?.(() => ({ S }));
 const boot = data => {
-  if (data?.S?.v === 2 && data.S.set) S = { ...fresh(), ...data.S };
+  if (data?.S?.v === 3 && data.S.set) S = { ...fresh(), ...data.S };
   // A reply that was on its way when the page updated goes back in the box.
   for (const b of Object.values(S.box)) if (b.thread.at(-1)?.who === 'you') b.draft = b.thread.pop().text;
   drawAll();

@@ -19,16 +19,29 @@ Business email scams, such as a fake invoice or a message that looks like it's f
 - **A running score.** You find out straight away whether each call was right, with the full explanation in the report.
 - **A new inbox each day,** written around whatever fooled you.
 
+## The scams
+
+On the first morning, **every sender address and every link is genuine**, so "check the address" is not enough. Each scam uses a different method that attackers really use:
+
+| Method | What happens |
+| --- | --- |
+| [Device code phishing](https://www.malwarebytes.com/blog/how-to/2026/09/how-device-code-phishing-gives-scammers-access-to-your-account) | A real sign-in page asks for a code, which signs the scammer's device in to your account |
+| [ClickFix](https://www.group-ib.com/blog/clickfix-the-social-engineering-technique-hackers-use-to-manipulate-victims/) | A hacked site shows a fake human check that makes you paste a hidden command |
+| [Hijacked account](https://abnormal.ai/threat-intelligence/digest/multiple-employees-engage-with-a-compromised-vendor-account-requesting-new-banking-details) | Your manager's real mailbox, with someone else typing |
+| [Callback scam](https://blog.barracuda.com/2026/08/28/callback-phishing-fake-invoice-toad-attacks) | A real invoicing service delivers a fake bill with a phone number. Call it and Claude answers |
+
+Later days add [app permission tricks](https://www.ic3.gov/PSA/2026/PSA260901) and at most one look-alike address.
+
 ## How it uses AI
 
 Claude has four jobs:
 
-1. **Plays the scammer** in live email threads. With each reply it also records the tactic it used and what it was trying to make you feel, which the report shows you afterwards.
+1. **Plays the scammer** in live email threads and on a phone call. With each reply it also records the tactic it used and what it was trying to make you feel, which the report shows you afterwards.
 2. **Plays genuine senders,** so that being able to reply doesn't give the answer away.
 3. **Coaches you** on the pattern across your decisions, not just the score.
 4. **Writes the next inbox,** aimed at the tricks that worked on you.
 
-Code, not the model, decides everything that affects the result: whether a detail was given away, what it cost and what you scored. Generated emails are checked before they are used. Each address and link must use the reserved `.example` domain, each quoted clue must really appear in the email, and a scam must differ from the real sender in a way you can find. Emails that break a rule are dropped.
+Code, not the model, decides everything that affects the result: whether a detail was given away, what it cost and what you scored. Generated emails are checked before they are used. Each address and link must use the reserved `.example` domain, each quoted clue must really appear in the email, and every scam must be one you can catch: a look-alike has to use a different domain, and the others need a phone call that exposes them. Emails that break a rule are dropped.
 
 ## Safety
 
