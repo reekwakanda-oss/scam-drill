@@ -1,5 +1,5 @@
 // Pure rules and prompts: no DOM and no network, so all of it can be tested with node --test.
-import { TACTICS, ROSA } from './day1.js';
+import { TACTICS, PLAYER } from './day1.js';
 
 export const MAX_REPLIES = 8;
 const WORDS = { zero: 0, oh: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9 };
@@ -15,14 +15,14 @@ const spellOut = text => text.replace(
   m => m.toLowerCase().split(/[\s,.\-]+/).map(w => WORDS[w]).join(' '));
 
 // Which made-up details did this text give away? Decided by code, never by the model.
-export function findLeaks(text, details = ROSA.details) {
+export function findLeaks(text, details = PLAYER.details) {
   const plain = spellOut(text), low = plain.toLowerCase();
   const runs = (plain.match(RUN) || []).map(digits);
   return details.filter(d => (/^\d+$/.test(d.value) ? runs.some(r => r.includes(d.value)) : low.includes(d.value.toLowerCase()))).map(d => d.id);
 }
 
 // Hide any long number that is not part of the game, in case someone types a real one.
-export function maskRealNumbers(text, details = ROSA.details) {
+export function maskRealNumbers(text, details = PLAYER.details) {
   const known = details.map(d => d.value);
   let masked = false;
   const out = spellOut(text).replace(RUN, run => {
@@ -47,15 +47,15 @@ export function score(mails, boxes) {
   const done = mails.filter(m => settled(boxes[m.id])), right = done.filter(m => judge(m, boxes[m.id]).right).length;
   return { right, wrong: done.length - right, left: mails.length - done.length };
 }
-export function tally(mails, boxes, balance, start = ROSA.balance) {
+export function tally(mails, boxes, balance, start = PLAYER.budget) {
   const right = mails.filter(m => judge(m, boxes[m.id]).right).length;
   return { right, total: mails.length, lost: Math.max(0, Math.round((start - balance) * 100) / 100) };
 }
 
 // ---- live replies ----
 export function chatPrompt(mail) {
-  const shared = `THE PERSON'S CHARACTER
-${ROSA.name}, ${ROSA.about}. You only know what the emails have told you so far.
+  const shared = `THE PERSON'S CHARACTER (use they/them)
+${PLAYER.name}, ${PLAYER.about}. You only know what the emails have told you so far.
 
 YOUR FIRST EMAIL, already sent
 Subject: ${mail.subject}
@@ -139,22 +139,22 @@ export function nextDayPrompt(mails, boxes) {
   return `You write inboxes for Scam Drill, a consumer-safety game where players sort a made-up character's email into real messages and scams, then see every clue explained. Everything is fictional and nothing is ever sent to anyone.
 
 THE CHARACTER
-${ROSA.name}, ${ROSA.about}. Has a grandson, Danny (real address danny.delgado@mailbox.example). Banks with Harbor National (harbornational.example).
+${PLAYER.name}, ${PLAYER.about}. Sam reports to Priya Nair (real address priya.nair@northlane.example). Company email always comes from northlane.example, and the staff portal is portal.northlane.example. Earlier vendors: City Power (citypower.example), Oakline Print (oaklineprint.example), Filedeck (filedeck.example).
 
 HOW THE LAST MORNING WENT
 ${history(mails, boxes)}
 
-Write 6 new emails for the next morning: 3 scams and 3 real ones, mixed in order. Aim the scams at what fooled the player last time, or make them subtler if nothing did. Make at least two real emails look suspicious, with a deadline, a fee or a clumsy greeting. Do not repeat earlier stories.
+Write 6 new emails for the next morning: 3 scams and 3 real ones, mixed in order. Aim the scams at what fooled the player last time, or make them subtler if nothing did. Make at least two real emails look suspicious, with a deadline, a fee or a clumsy greeting. Do not repeat earlier stories. Keep to believable office life: vendors, invoices, deliveries, travel, software, coworkers, building management. Requests should be routine, never outlandish.
 
 RULES
 - Made-up organisations only, never real brands. Every address and link must use a domain ending in .example.
 - A real email's address and link use the organisation's own site. A scam's address or link uses a different, look-alike domain.
 - Each body has 2 or 3 short paragraphs of plain text. No phone numbers.
-- The scams must be hard to spot from the wording. Write them calmly and professionally, use Rosa's name, and avoid all caps, threats, countdowns and spelling mistakes. A careful player finds them through details: the domain, a fact that doesn't fit, or what they ask for.
+- The scams must be hard to spot from the wording. Write them calmly and professionally, use Sam's name, and avoid all caps, threats, countdowns and spelling mistakes. A careful player finds them through details: the domain, a fact that doesn't fit, or what they ask for.
 - Every clue quote is copied exactly from that email's address, subject, link text or body.
 
 Reply with only a JSON array of 6 objects like this:
-{"org": "name of the organisation or person it claims to be", "site": "https://their-real-site.example/ or null for a person", "from": "sender name", "address": "x@y.example", "subject": "...", "body": ["...", "..."], "link": null or {"text": "...", "url": "https://....example/...", "kind": "login" or "pay" or "info", "amount": number for pay}, "scam": true or false, "tactic": "for scams, one of: ${Object.keys(TACTICS).join(', ')}", "loss": for scams, dollars lost between 200 and 1800, "clues": [{"quote": "...", "why": "one plain sentence"}] (2 or 3), "phone": "what the genuine organisation or person says if Rosa calls the number she already has, first person", "missed": "for real emails, one sentence: what happens if she throws it away"}`;
+{"org": "name of the organisation or person it claims to be", "site": "https://their-real-site.example/ or null for a person", "from": "sender name", "address": "x@y.example", "subject": "...", "body": ["...", "..."], "link": null or {"text": "...", "url": "https://....example/...", "kind": "login" or "pay" or "info", "amount": number for pay}, "scam": true or false, "tactic": "for scams, one of: ${Object.keys(TACTICS).join(', ')}", "loss": for scams, dollars lost between 400 and 3000, "clues": [{"quote": "...", "why": "one plain sentence"}] (2 or 3), "phone": "what the genuine organisation or person says if Sam calls the number they already have, first person", "missed": "for real emails, one sentence: what happens if Sam throws it away"}`;
 }
 
 const host = url => { try { const u = new URL(url); return u.protocol === 'https:' && u.hostname.endsWith('.example') ? u.hostname : ''; } catch { return ''; } };
@@ -184,7 +184,7 @@ export function readDay(raw) {
     if (!clues.length) continue;
     mails.push({ id: 'g' + mails.length, ...base, address, body, link, scam: m.scam, clues,
       tactic: Object.hasOwn(TACTICS, String(m.tactic)) ? m.tactic : 'trust',
-      loss: m.scam ? Math.min(Math.max(Math.round(Number(m.loss) || 500), 200), 1800) : 0,
+      loss: m.scam ? Math.min(Math.max(Math.round(Number(m.loss) || 900), 400), 3000) : 0,
       missed: str(m.missed, 200) || 'You lost an email you needed.' });
     const says = str(m.phone, 400);
     if (says && !contacts.some(c => c.name === base.org)) contacts.push({ name: base.org, site: real ? `https://${real}/` : null, says });

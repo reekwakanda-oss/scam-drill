@@ -1,13 +1,13 @@
-import { DAY1, ROSA, TACTICS } from './day1.js';
-import { MAX_REPLIES, money, findLeaks, maskRealNumbers, judge, tally, settled, score, chatTurns, readReply, coachPrompt, readCoach, nextDayPrompt, readDay, site } from './engine.js';
-import { h, icon, tile, ping, unlockSound, marked } from './ui.js';
+import { DAY1, PLAYER, PORTAL, TACTICS } from './day1.js';
+import { MAX_REPLIES, money, findLeaks, maskRealNumbers, judge, tally, settled, score, chatTurns, readReply, coachPrompt, readCoach, nextDayPrompt, readDay } from './engine.js';
+import { h, icon, tile, logo, face, colorOf, isBrand, ring, ping, unlockSound, marked } from './ui.js';
 
 const desk = document.getElementById('desk'), bar = document.getElementById('bar'), toasts = document.getElementById('toasts');
 const APPS = { mail: 'Mail', web: 'Browser', phone: 'Phone' };
 const GAP = 22, CLEAR = 4;   // seconds between emails, and after the inbox is clear
 
 // ---- state: plain JSON, so an update to the page can restore it ----
-const fresh = (day = 1, set = DAY1) => ({ screen: 'lock', day, set, t: 0, nextAt: 2, came: 0, box: {}, sel: null, balance: ROSA.balance, log: [], calls: {}, wins: [], url: null, signed: false, coach: null, muted: false });
+const fresh = (day = 1, set = DAY1) => ({ v: 2, screen: 'lock', day, set, t: 0, nextAt: 2, came: 0, box: {}, sel: null, balance: PLAYER.budget, log: [], calls: {}, wins: [], url: null, signed: false, coach: null, muted: false });
 let S = fresh();
 let run = 0;                       // goes up when a day ends or restarts, so late answers are ignored
 const pending = new Set();         // emails waiting for a live reply
@@ -31,10 +31,10 @@ const problem = e => ({
 }[e?.code] || 'The connection dropped. Try again.');
 
 // ---- notifications ----
-function toast(title, text, kind, onclick) {
+function toast(title, text, kind, onclick, from) {
   if (!S.muted) ping(kind);
   const el = h(kind === 'alert' ? 'button.toast.alert' : 'button.toast', { type: 'button', onclick() { el.remove(); onclick?.(); } },
-    tile(kind === 'alert' ? 'bell' : kind), h('b', null, title), h('span', null, text));
+    kind === 'alert' ? tile('bell') : from ? face(from.org, !!from.link) : logo(), h('b', null, title), h('span', null, text));
   toasts.append(el);
   while (toasts.children.length > (small() ? 1 : 3)) toasts.firstChild.remove();
   setTimeout(() => el.remove(), 7000);
@@ -47,7 +47,8 @@ function tick() {
   if (S.came < S.set.mails.length && S.t >= S.nextAt) {
     const m = S.set.mails[S.came++];
     S.nextAt = S.t + GAP;
-    toast(m.from, m.subject, 'mail', () => openMail(m.id));
+    box(m.id).at = clock();
+    toast(m.from, m.subject, 'mail', () => openMail(m.id), m);
     draw('mail');
   }
   drawClock();
@@ -59,6 +60,7 @@ function begin(day, set) {
   run++; pending.clear(); working = ''; problemText = ''; hint = ''; toasts.replaceChildren();
   const muted = S.muted;
   S = { ...fresh(day, set), screen: 'desk', muted };
+  bar.hidden = false;                // the taskbar takes its space before the first window is sized
   unlockSound(); openApp('mail'); drawAll();
 }
 function openMail(id) {
@@ -72,7 +74,7 @@ function decide(id, verdict) {
   if (!S.muted) ping(judge(m, b).right ? 'right' : 'wrong');
   if (verdict === 'scam' && m.fee) {
     spend(`${m.org} late fee`, m.fee);
-    toast('You were charged a late fee', `${money(m.fee)} from ${m.org}.`, 'alert', () => openMail(id));
+    toast('Your office was charged a late fee', `${money(m.fee)} from ${m.org}.`, 'alert', () => openMail(id));
   }
   afterSettling(); draw();
 }
@@ -87,8 +89,8 @@ function fall(id, how) {
   b.fell = how;
   setTimeout(() => {
     if (mine !== run) return;
-    spend('Transfer to unknown account', m.loss);
-    toast('Your balance just dropped', `${money(m.loss)} left your account.`, 'alert', () => openMail(id));
+    spend('Payment to unknown account', m.loss);
+    toast('Your team budget just dropped', `${money(m.loss)} went to an unknown account.`, 'alert', () => openMail(id));
     afterSettling(); draw();
   }, 1600);
 }
@@ -97,7 +99,7 @@ async function reply(id, raw) {
   const text = raw.trim().slice(0, 600), b = box(id), m = mail(id), mine = run;
   if (!text || pending.has(id) || b.over) return;
   const safe = maskRealNumbers(text);
-  b.note = safe.masked ? 'We hid a long number in that email. Only use Rosa’s made-up details here.' : '';
+  b.note = safe.masked ? 'We hid a long number in that email. Only use Sam’s made-up details here.' : '';
   if (!m.chat) {
     b.thread.push({ who: 'you', text: safe.text }, { who: 'sys', text: 'Delivery failed: this mailbox does not accept replies.' });
     b.draft = ''; b.over = true;
@@ -129,7 +131,7 @@ async function answer(id, m, b, mine, leaks) {
     else {
       b.thread.push({ who: 'them', ...r });
       if (b.thread.filter(t => t.who === 'you').length >= MAX_REPLIES) { b.over = true; b.thread.push({ who: 'sys', text: 'They have stopped replying.' }); }
-      if (S.screen === 'desk' && !settled(b)) toast(m.from, 'Re: ' + m.subject, 'mail', () => openMail(id));
+      if (S.screen === 'desk' && !settled(b)) toast(m.from, 'Re: ' + m.subject, 'mail', () => openMail(id), m);
     }
   } catch (e) {
     if (mine !== run) return;
@@ -182,8 +184,8 @@ function openApp(app) {
   let w = S.wins.find(x => x.app === app);
   if (!w) {
     const W = desk.clientWidth, H = desk.clientHeight;
-    const [ww, hh, x, y] = { mail: [880, 620, 118, 24], web: [720, 560, Math.max(118, W - 770), 62], phone: [380, 560, Math.max(118, W - 410), 34] }[app];
-    w = { app, w: Math.min(ww, W - 24), h: Math.min(hh, H - 24) };
+    const [ww, hh, x, y] = { mail: [Math.min(1080, Math.max(860, W - 420)), Math.min(760, H - 44), 124, 22], web: [820, 600, Math.max(124, W - 860), 58], phone: [390, 610, Math.max(124, W - 420), 34] }[app];
+    w = { app, pop: true, w: Math.min(ww, W - 24), h: Math.min(hh, H - 24) };
     w.x = Math.max(8, Math.min(x, W - w.w - 12)); w.y = Math.max(8, Math.min(y, H - w.h - 12));
   }
   S.wins = [...S.wins.filter(x => x !== w), w]; w.min = false;
@@ -214,6 +216,7 @@ function windowEl(w, i) {
       h('button', { type: 'button', 'aria-label': 'Close ' + APPS[w.app], onclick() { S.wins = S.wins.filter(x => x !== w); drawAll(); } }, icon('close'))),
     h('div.body', null, VIEW[w.app]()));
   if (i === S.wins.length - 1) el.classList.add('front');
+  if (w.pop) { el.classList.add('pop'); delete w.pop; }
   place(el, w, i + 1);
   return el;
 }
@@ -221,111 +224,142 @@ function windowEl(w, i) {
 // ---- Mail ----
 // The payment button only appears once they have brought up money.
 const asksForMoney = (m, b) => m.chat?.pay && b.thread.some(t => t.who === 'them' && t.text.replace(/,/g, '').includes(String(m.chat.pay)));
+const preview = m => m.body.find(p => p.length > 24) || m.body[0];
 function mailView() {
   const m = S.sel && mail(S.sel);
-  const inbox = h('nav.inbox', { 'aria-label': 'Inbox' }, mails().length ? [...mails()].reverse().map(x => h(box(x.id).read ? 'button' : 'button.new', {
-    type: 'button', id: 'm-' + x.id, 'aria-current': String(x.id === S.sel), onclick: () => openMail(x.id) },
-    h('b', null, x.from), h('span', null, x.subject), settled(box(x.id)) && h(judge(x, box(x.id)).right ? 'span.r' : 'span.w', null, judge(x, box(x.id)).label))) : h('p.empty', null, 'No new mail yet.'));
-  if (!m) return h('div.mailapp', null, inbox, h('div.read', null, h('p.empty', null, 'Choose an email to read it.')));
+  const inbox = h('nav.inbox', { 'aria-label': 'Inbox', 'data-keep': 'inbox' }, h('h3', null, 'Inbox'), mails().length ? [...mails()].reverse().map(x => {
+    const b = box(x.id), j = settled(b) && judge(x, b);
+    return h(b.read ? 'button' : 'button.new', { type: 'button', id: 'm-' + x.id, 'aria-current': String(x.id === S.sel), onclick: () => openMail(x.id) },
+      face(x.org, !!x.link), h('b', null, x.from), h('time', null, b.at || ''), h('span.sub', null, x.subject),
+      j ? h(j.right ? 'span.res.r' : 'span.res.w', null, icon(j.right ? 'tick' : 'close'), j.label) : h('span.pre', null, preview(x)));
+  }) : h('p.empty', null, 'No new mail yet.'));
+  if (!m) return h('div.mailapp', null, inbox, h('div.read', null, h('div.none', null, logo(), h('p', null, mails().length ? 'Choose an email to read it.' : 'Your first email is on its way.'))));
   const b = box(m.id), busy = pending.has(m.id), done = settled(b), j = done && judge(m, b);
   const status = h('div.status', { id: 'status' }, hint);
   const show = () => { b.hovered = true; hint = 'Opens ' + m.link.url; status.textContent = hint; };
   let touch = false;
   const link = m.link && h('button.link', { type: 'button', id: 'link', disabled: done, onpointerenter: e => { if (e.pointerType === 'mouse') show(); }, onfocus: e => { if (e.target.matches(':focus-visible')) show(); },
     onpointerleave: e => { if (e.pointerType === 'mouse') { hint = ''; status.textContent = ''; } }, onpointerdown: e => { touch = e.pointerType !== 'mouse'; },
-    onclick() { if (touch && !hint) { show(); status.textContent = hint + ' (tap the link again to open it)'; return; } S.url = m.link.url; b.opened = true; openApp('web'); } }, m.link.text);
-  const field = h('input', { id: 'reply', value: b.draft, maxlength: 600, autocomplete: 'off', placeholder: 'Write back as Rosa', 'aria-label': 'Your reply', oninput: e => { b.draft = e.target.value; } });
+    onclick() { if (touch && !hint) { show(); status.textContent = hint + ' (tap again to open it)'; return; } S.url = m.link.url; b.opened = true; openApp('web'); } }, m.link.text);
+  if (link) link.style.background = colorOf(m.org);
+  const field = h('input', { id: 'reply', value: b.draft, maxlength: 600, autocomplete: 'off', placeholder: 'Write back as Sam', 'aria-label': 'Your reply', oninput: e => { b.draft = e.target.value; } });
+  const designed = m.link || isBrand(m.org);
   return h('div.mailapp.open', null, inbox, h('div.read', null,
     h('div.letter', { 'data-keep': 'letter-' + m.id },
-      h('button.tiny.back', { type: 'button', onclick() { S.sel = null; draw('mail'); } }, 'Back to inbox'),
+      h('button.tiny.back', { type: 'button', onclick() { S.sel = null; draw('mail'); } }, icon('back'), 'Inbox'),
       h('h3', null, m.subject),
-      h('div.from', null, h('b', null, m.from), h('button.tiny', { type: 'button', id: 'addr', 'aria-expanded': String(!!b.sender), onclick() { b.sender = !b.sender; draw('mail'); } }, b.sender ? 'Hide address' : 'Show address'),
+      h('div.from', null, face(m.org, !!m.link), h('b', null, m.from), h('time', null, b.at || ''),
+        h('button.tiny', { type: 'button', id: 'addr', 'aria-expanded': String(!!b.sender), onclick() { b.sender = !b.sender; draw('mail'); } }, b.sender ? 'Hide address' : 'Show address'),
         b.sender && h('span.addr', null, m.address)),
-      m.body.map(p => h('p', null, p)), link && h('div', null, link),
-      (b.replying || b.thread.length > 0) && h('div.thread', { 'aria-label': 'Conversation' }, b.thread.map(t => h('div.' + t.who, null, t.text)), busy && h('div.them.soft', null, `${m.from} is writing…`)),
+      h(designed ? 'div.msg.sheet' : 'div.msg', null, designed && h('div.brand', null, face(m.org, true), m.org), m.body.map(p => h('p', null, p)), link && h('div', null, link)),
+      (b.replying || b.thread.length > 0) && h('div.thread', { 'aria-label': 'Conversation' }, b.thread.map(t => h('div.' + t.who, null, t.text)), busy && h('div.them.typing', { role: 'status', 'aria-label': `${m.from} is writing` }, h('i'), h('i'), h('i'))),
       b.replying && !b.over && !done && h('div.reply', null,
         h('form', { onsubmit(e) { e.preventDefault(); reply(m.id, field.value); } }, field, h('button.btn.go', { disabled: busy }, 'Send')),
-        h('p.soft.small', null, 'Rosa’s made-up details, if you decide to share one:'),
-        h('div.chips', null, ROSA.details.map(d => h('button', { type: 'button', onclick() { b.draft = (field.value.trimEnd() + ' ' + d.value).trimStart(); field.value = b.draft; field.focus(); } }, `${d.label}: ${d.value}`)),
-          asksForMoney(m, b) && h('button', { type: 'button', id: 'pay', disabled: busy, onclick: () => sendMoney(m.id) }, `Send ${money(m.chat.pay)}`))),
+        h('p.soft.small', null, 'Sam’s made-up details, if you decide to share one:'),
+        h('div.chips', null, PLAYER.details.map(d => h('button', { type: 'button', onclick() { b.draft = (field.value.trimEnd() + ' ' + d.value).trimStart(); field.value = b.draft; field.focus(); } }, `${d.label}: ${d.value}`)),
+          asksForMoney(m, b) && h('button.pay', { type: 'button', id: 'pay', disabled: busy, onclick: () => sendMoney(m.id) }, `Pay the ${money(m.chat.pay)}`))),
       b.note && h('p.tip', { role: 'status' }, b.note)),
     status,
-    done ? h(j.right ? 'div.verdict.yes' : 'div.verdict.no', { role: 'status' }, h('b', null, `${j.right ? 'Right' : 'Wrong'}. This was ${m.scam ? 'a scam' : 'real'}.`), h('span', null, m.clues[0].why)) : h('div.decide', null,
-      h('button.btn', { type: 'button', id: 'safe', onclick: () => decide(m.id, 'safe') }, 'It’s real'),
-      h('button.btn', { type: 'button', id: 'scam', onclick: () => decide(m.id, 'scam') }, 'It’s a scam'),
-      !b.replying && h('button.btn', { type: 'button', id: 'write', onclick() { b.replying = true; draw('mail'); document.getElementById('reply')?.focus(); } }, 'Reply'))));
+    done ? h(j.right ? 'div.verdict.yes' : 'div.verdict.no', { role: 'status' }, icon(j.right ? 'tick' : 'close'), h('b', null, `${j.right ? 'Right' : 'Wrong'}. This was ${m.scam ? 'a scam' : 'real'}.`), h('span', null, m.clues[0].why)) : h('div.decide', null,
+      h('button.btn.real', { type: 'button', id: 'safe', onclick: () => decide(m.id, 'safe') }, icon('tick'), 'It’s real'),
+      h('button.btn.fake', { type: 'button', id: 'scam', onclick: () => decide(m.id, 'scam') }, icon('flag'), 'It’s a scam'),
+      !b.replying && h('button.btn', { type: 'button', id: 'write', onclick() { b.replying = true; draw('mail'); document.getElementById('reply')?.focus(); } }, icon('reply'), 'Reply'))));
 }
 
 // ---- Browser ----
 function webView() {
   const go = url => () => { S.url = url; draw('web'); };
   const host = S.url ? new URL(S.url).hostname : '';
-  const own = host && site(host);
-  const top = h('div.url', null, h('button.tiny', { type: 'button', onclick: go(null) }, 'Home'), h('div', { id: 'url' }, S.url || 'Start page'));
   const contact = S.set.contacts.find(c => c.site && new URL(c.site).hostname === host);
-  const m = S.url && mails().find(x => x.link?.url === S.url);
-  const page = (...kids) => h('div', null, top, h('div.page', null, kids));
-  const brand = name => h('div.brand', null, h('i', { 'aria-hidden': 'true' }), name);
-  if (!S.url) return page(h('h3', null, 'Rosa’s bookmarks'), h('div.row', null, S.set.contacts.filter(c => c.site).map(c => h('button.btn', { type: 'button', onclick: go(c.site) }, c.name.split(',')[0]))),
-    h('p.soft', null, 'These are the sites you have used for years.'));
-  const bank = own === 'harbornational.example';
-  const name = contact?.name.split(',')[0] || m?.org || host;
-  if (bank) return page(brand('Harbor National'), S.signed
-    ? h('div.panel', null, h('p', null, 'Checking, ending 4417'), h('h3', null, money(S.balance)), h('div.lines', null, [...S.log.map(l => [l.label, '−' + money(l.amount)]), ['Alder Grocery', '−$61.12'], ['Pension', '+$1,140']].map(([a, c]) => h('div', null, h('span', null, a), h('b', null, c)))))
-    : h('div.panel', null, h('p.tip', null, 'Password saved for harbornational.example.'), h('button.btn.go', { type: 'button', id: 'signin', onclick() { S.signed = true; draw('web'); } }, 'Sign in')));
-  if (!m || m.link.kind === 'info') return page(brand(name), h('p', null, m ? (m.scam ? 'Confirm your card to continue.' : `${m.org} has the item from your email here. Everything looks in order.`) : 'Nothing needs your attention here.'),
-    m?.scam && h('button.btn.go', { type: 'button', id: 'trap', disabled: !!box(m.id).fell, onclick() { fall(m.id, 'gave their card details on a fake page'); draw('web'); } }, 'Continue'));
+  const m = S.url && S.url !== PORTAL && mails().find(x => x.link?.url === S.url);
+  const portal = S.url === PORTAL;
+  const name = portal ? 'Northlane' : m?.org || contact?.name || host || 'New tab';
+  const site = !!S.url;
+  const page = (...kids) => {
+    const head = site && h('div.site', null, face(name, true), h('b', null, name), h('span', null, portal ? 'Staff portal' : ''));
+    if (head) head.style.background = colorOf(name);
+    return h('div.webapp', null,
+      h('div.tabs', null, h('div.tab', null, site ? face(name, true) : tile('web'), h('span', null, name))),
+      h('div.url', null, h('button', { type: 'button', id: 'home', 'aria-label': 'Home page', onclick: go(null) }, icon('home')), h('div', { id: 'url' }, site && icon('lock'), h('span', null, S.url || 'Start page'))),
+      head, h('div.page', null, kids));
+  };
+  if (!site) return page(h('h3', null, 'Your bookmarks'), h('p.soft', null, 'Sites you already use and trust.'),
+    h('div.marks', null, [{ name: 'Northlane', label: 'Staff portal', site: PORTAL }, ...S.set.contacts.filter(c => c.site)].map(c => h('button', { type: 'button', onclick: go(c.site) }, face(c.name, true), h('b', null, c.name), h('span', null, c.label || new URL(c.site).hostname)))));
+  if (portal) return page(S.signed ? h('div.cols', null,
+    h('div.panel', null, h('p.soft', null, 'Team budget'), h('p.big', null, money(S.balance)), h('div.lines', null, [...S.log.map(l => [l.label, '−' + money(l.amount), 1]), ['Client lunch, Jan 7', '−$640'], ['Venue deposit', '−$2,100']].map(([a, c, bad]) => h(bad ? 'div.w' : 'div', null, h('span', null, a), h('b', null, c))))),
+    h('div.panel', null, h('h3', null, 'Today’s notices'), (S.set.notices || ['Nothing new today.']).map(n => h('p', null, n))))
+    : h('div.panel', null, h('h3', null, 'Sign in'), h('p.tip', null, icon('lock'), 'Password saved for portal.northlane.example'), h('button.btn.go', { type: 'button', id: 'signin', onclick() { S.signed = true; draw('web'); } }, 'Sign in')));
+  if (!m) return page(h('h3', null, 'Welcome back, Sam'), h('p', null, 'Nothing needs your attention here.'));
   const b = box(m.id);
-  if (b.paid || b.fell) return page(brand(m.org), h('p', null, m.scam ? 'Thank you. Your request is being processed.' : 'Thank you. You’re all set.'));
-  if (m.link.kind === 'login') return page(brand(m.org), h('div.panel', null, h('h3', null, 'Sign in to continue'),
-    h('p.tip', null, m.scam ? `Password not saved for ${host}.` : `Password saved for ${own}.`),
-    m.scam ? h('button.btn.go', { type: 'button', id: 'trap', onclick() { fall(m.id, 'typed the password into a fake sign-in page'); draw('web'); } }, 'Sign in')
+  if (b.paid || b.fell) return page(h('div.panel.thanks', null, h('span', null, icon('tick')), h('h3', null, 'Thank you'), h('p', null, m.scam ? 'Your request is being processed.' : 'You’re all set.')));
+  if (m.link.kind === 'info') return page(h('div.panel', null, h('h3', null, m.scam ? 'Confirm your card to continue' : 'Everything looks in order'), h('p', null, m.scam ? 'We need to verify your company card first.' : `The details from your ${m.org} email are listed here.`),
+    m.scam && h('button.btn.go', { type: 'button', id: 'trap', onclick() { fall(m.id, 'gave your card details to a fake page'); draw('web'); } }, 'Continue')));
+  if (m.link.kind === 'login') return page(h('div.panel', null, h('h3', null, 'Sign in to continue'),
+    h('p.tip', null, icon('lock'), m.scam ? `Password not saved for ${host}` : `Password saved for ${host}`),
+    m.scam ? h('button.btn.go', { type: 'button', id: 'trap', onclick() { fall(m.id, 'typed your password into a fake sign-in page'); draw('web'); } }, 'Sign in')
       : h('button.btn.go', { type: 'button', id: 'signin', onclick() { b.paid = true; draw('web'); } }, 'Sign in')));
-  return page(brand(m.org), h('div.panel', null, h('p', null, 'Amount due'), h('h3', null, money(m.link.amount)),
-    h('button.btn.go', { type: 'button', id: m.scam ? 'trap' : 'paybill', onclick() { if (m.scam) { fall(m.id, `paid the ${money(m.link.amount)} on a fake page`); } else { b.paid = true; b.bill = m.link.amount; } draw('web'); drawBar(); } }, `Pay ${money(m.link.amount)} with Rosa’s card`)));
+  return page(h('div.panel', null, h('p.soft', null, 'Amount due'), h('p.big', null, money(m.link.amount)), h('p.tip', null, 'Company card ending 4417'),
+    h('button.btn.go', { type: 'button', id: m.scam ? 'trap' : 'paybill', onclick() { if (m.scam) { fall(m.id, `paid ${money(m.link.amount)} on a fake page`); } else { b.paid = true; b.bill = m.link.amount; } draw('web'); drawBar(); } }, `Pay ${money(m.link.amount)}`)));
 }
 
 // ---- Phone ----
 function phoneView() {
-  return h('div.tel', null, h('p', null, 'Numbers Rosa already had, from her address book and the back of her card.'), S.set.contacts.map((c, i) => h('section', null,
-    h('div.row', null, h('b', null, c.name)), S.calls[c.name] && h('p', null, '“' + S.calls[c.name] + '”'),
-    h('button.btn', { type: 'button', id: 'call-' + i, onclick() { S.calls[c.name] = c.early && !mails().some(m => m.id === c.about) ? c.early : c.says; draw('phone'); } }, S.calls[c.name] ? 'Call again' : 'Call'))));
+  return h('div.tel', null, h('p', null, 'Numbers you already had, from the company directory and old invoices.'), S.set.contacts.map((c, i) => h('section', null,
+    face(c.name, !!c.site), h('b', null, c.name), h('span.soft', null, c.role || 'From your address book'),
+    h('button', { type: 'button', id: 'call-' + i, 'aria-label': (S.calls[c.name] ? 'Call again: ' : 'Call ') + c.name, onclick() { S.calls[c.name] = c.early && !mails().some(m => m.id === c.about) ? c.early : c.says; draw('phone'); } }, tile('phone')),
+    S.calls[c.name] && h('p', { role: 'status' }, S.calls[c.name]))));
 }
 const VIEW = { mail: mailView, web: webView, phone: phoneView };
 
 // ---- start and report ----
 const STEPS = [
-  ['look', 'Check', 'See who sent it and where the links go.'],
-  ['phone', 'Ask', 'Call someone Rosa knows, or write back.'],
+  ['look', 'Check', 'See who really sent it and where the links go.'],
+  ['phone', 'Ask', 'Call someone you know, or write back.'],
   ['tick', 'Decide', 'Mark it real or a scam.'],
 ];
+// A still picture of the game, made from its own parts. The example isn't one of the emails you get.
+function picture() {
+  const cta = h('span.link', null, 'Choose a delivery day'); cta.style.background = colorOf('Parcel Post');
+  return h('div.pic', { 'aria-hidden': 'true' },
+    h('div.mock', null, h('header', null, tile('mail'), 'Mail'), h('div.letter', null, h('h3', null, 'We missed you today'),
+      h('div.from', null, face('Parcel Post', true), h('b', null, 'Parcel Post'), h('time', null, '9:04 AM'), h('span.addr', null, 'service@parcelpost', h('mark', null, '-delivery'), '.example')),
+      h('div.msg.sheet', null, h('div.brand', null, face('Parcel Post', true), 'Parcel Post'), h('p', null, 'We tried to deliver your parcel this morning, but no one was available to sign for it.'), h('div', null, cta)))),
+    h('div.callout', null, icon('look'), h('span', null, h('b', null, 'Not the real address'), 'The company uses parcelpost.example')),
+    h('div.toast', null, face('Dana Brooks'), h('b', null, 'Dana Brooks'), h('span', null, 'Are you free at 2:00?')));
+}
 function lockView() {
-  return h('div.lock', null, h('div.card', null,
-    h('span.avatar', { 'aria-hidden': 'true' }, 'R'),
-    h('h1', null, 'Can you get through Rosa’s inbox?'),
-    h('p.lead', null, 'Some emails are real. Some are scams. Mistakes cost money.'),
-    h('ol.steps', null, STEPS.map(([i, name, text]) => h('li', null, tile(i), h('b', null, name), h('span', null, text)))),
-    h('button.btn.go', { type: 'button', id: 'start', onclick: () => begin(1, DAY1) }, 'Start'),
-    h('p.soft.small', null, 'Everything here is made up. Never type your own details.')));
+  return h('div.lock', null, h('div.intro', null,
+    h('div.word', null, logo(), 'Scam Drill'),
+    h('h1', null, 'Can you get through a morning at work without being scammed?'),
+    h('p.lead', null, `You’re Sam, and you look after a ${money(PLAYER.budget)} team budget. Eight emails are on their way. Some are real, some are scams, and mistakes cost money.`),
+    h('ol.steps', null, STEPS.map(([i, name, text]) => h('li', null, h('span.ico', null, icon(i)), h('b', null, name), h('span', null, text)))),
+    h('button.btn.go', { type: 'button', id: 'start', onclick: () => begin(1, DAY1) }, 'Start the morning', icon('next')),
+    h('p.soft.small', null, 'Everything here is made up. Never type your own details.')), picture());
 }
 function reportView() {
-  const r = tally(S.set.mails, S.box, S.balance);
-  const cases = S.set.mails.map(m => {
+  const all = S.set.mails, r = tally(all, S.box, S.balance), good = m => judge(m, box(m.id)).right;
+  const scams = all.filter(m => m.scam), real = all.filter(m => !m.scam);
+  const cases = all.map(m => {
     const b = box(m.id), j = judge(m, b), q = m.clues.map(c => c.quote), talk = b.thread.filter(t => t.who === 'them' && t.thought);
-    return h('details', { open: !j.right, id: 'case-' + m.id }, h('summary', null, h('b', null, m.subject), h(j.right ? 'span.r' : 'span.w', null, j.label), h('span.soft', null, m.scam ? 'Scam' : 'Real')),
+    return h('details', { open: !j.right, id: 'case-' + m.id }, h('summary', null, face(m.org, !!m.link), h('b', null, m.subject), h('span.soft', null, m.from), h(j.right ? 'span.res.r' : 'span.res.w', null, icon(j.right ? 'tick' : 'close'), j.label)),
       h('div.case', null,
         h('div.orig', null, h('p', null, h('b', null, m.from), h('br'), marked(m.address, q)), m.body.map(p => h('p', null, marked(p, q))),
           m.link && h('p', null, 'Link: ', marked(m.link.text, q), h('br'), h('span.soft', null, 'opens ' + m.link.url))),
-        h('div.why', null, h('h3', null, m.scam ? TACTICS[m.tactic] : 'Why it was real'), b.fell && h('p', null, `You ${b.fell.replace('their', 'your')}, and lost ${money(m.loss)}.`), !m.scam && !j.right && h('p', null, m.missed),
+        h('div.why', null, h('h3', null, m.scam ? `The trick: ${TACTICS[m.tactic].toLowerCase()}` : 'Why it was real'), b.fell && h('p.w', null, `You ${b.fell}, and lost ${money(m.loss)}.`), !m.scam && !j.right && h('p.w', null, m.missed),
           m.clues.map(c => h('p', null, h('q', null, c.quote), h('br'), c.why))),
-        talk.length > 0 && h('div.talk', null, h('h3', null, 'What the scammer was thinking'), talk.map(t => h('p', null, t.text, h('br'), h('i.soft', null, `${TACTICS[t.tactic] ? TACTICS[t.tactic] + ': ' : ''}“${t.thought}”`))))));
+        talk.length > 0 && h('div.talk', null, h('h3', null, 'What the scammer was thinking'), talk.map(t => h('div', null, h('p.said', null, t.text), h('p.thought', null, h('b', null, TACTICS[t.tactic] || 'Thinking'), t.thought))))));
   });
-  return h('div.report', { 'data-keep': 'report' }, h('div.top', null, h('h1', null, `You got ${r.right} of ${r.total} right${r.lost ? ` and lost ${money(r.lost)}` : ' and kept every dollar'}`),
-    S.coach ? [h('p', null, S.coach.note), h('p.habit', null, S.coach.habit)] : working === 'coach' && h('p', { role: 'status' }, 'Your coach is looking over your morning…'),
+  const stat = (n, text) => h('div', null, h('b', null, n), h('span', null, text));
+  return h('div.report', { 'data-keep': 'report' }, h('div.top', null, h('div.sum', null,
+    h('div.word', null, logo(), `Day ${S.day} report`),
+    h('h1', null, `You got ${r.right} of ${r.total} right${r.lost ? ` and lost ${money(r.lost)}` : ' and kept every dollar'}`),
+    S.coach ? [h('p', null, S.coach.note), h('p.habit', null, h('span', null, 'Try this next time'), S.coach.habit)] : working === 'coach' && h('p', { role: 'status' }, 'Your coach is looking over your morning…'),
     problemText && h('p', { role: 'status' }, problemText),
     working === 'day' ? h('div.row', { role: 'status' }, h('p', null, 'Claude is writing tomorrow’s inbox around what fooled you. This can take a minute or two.'), h('button.btn', { type: 'button', id: 'stop', onclick: () => stopWriting.abort() }, 'Stop'))
-      : h('div.row', null, h('button.btn.go', { type: 'button', id: 'next', onclick: nextDay }, `Play day ${S.day + 1}, written for you`), h('button.btn', { type: 'button', id: 'again', onclick: () => begin(S.day, S.set) }, 'Play this morning again'))),
-    h('div', null, h('div.cases', null, h('h2', null, 'Every email, explained'), cases, h('p.soft', null, 'Caught by a real one? Call your bank first, using the number on your card. In the US, report it at ', h('a', { href: 'https://reportfraud.ftc.gov' }, 'reportfraud.ftc.gov'), '.'))));
+      : h('div.row', null, h('button.btn.go', { type: 'button', id: 'next', onclick: nextDay }, `Play day ${S.day + 1}, written for you`), h('button.btn.ghost', { type: 'button', id: 'again', onclick: () => begin(S.day, S.set) }, 'Play this morning again'))),
+    h('div.ring', { role: 'img', 'aria-label': `${r.right} of ${r.total} right` }, ring(all.map(good)), h('b', null, String(r.right), h('span', null, `of ${r.total}`))),
+    h('div.stats', null, stat(`${scams.filter(good).length} of ${scams.length}`, 'scams caught'), stat(`${real.filter(good).length} of ${real.length}`, 'real emails kept'), stat(money(S.balance), `left of ${money(PLAYER.budget)}`))),
+    h('div', null, h('div.cases', null, h('h2', null, 'Every email, explained'), cases, h('p.soft', null, 'Caught by a real one? Tell your IT team and your bank straight away, using contact details you already have. In the US, report it at ', h('a', { href: 'https://www.ic3.gov' }, 'ic3.gov'), '.'))));
 }
 
 // ---- drawing ----
@@ -358,18 +392,20 @@ function drawBar() {
   bar.hidden = S.screen !== 'desk';
   const n = score(S.set.mails, S.box);
   const front = S.wins.findLast(w => !w.min)?.app, unread = mails().filter(m => !box(m.id).read).length;
-  keeping(bar, () => bar.replaceChildren(...Object.entries(APPS).map(([a, n]) => h('button', { type: 'button', id: 'bar-' + a, title: n, 'aria-label': n, 'aria-pressed': String(front === a), onclick: () => { const w = S.wins.find(x => x.app === a); if (w && !w.min && front === a) { w.min = true; drawAll(); } else openApp(a); } }, tile(a), a === 'mail' && unread > 0 && h('span.n', { 'aria-label': unread + ' unread' }, String(unread)))),
-    ...(dayDone() ? [h('button.done', { type: 'button', id: 'finish', onclick: finish }, 'See your report')] : []),
-    h('span.gap'), h('span.score', { id: 'score', role: 'img', 'aria-label': `${n.right} right, ${n.wrong} wrong, ${n.left} to go` }, h('b.yes', null, icon('tick'), String(n.right)), h('b.no', null, icon('close'), String(n.wrong)), h('span.togo', null, n.left + ' to go')),
-    h(S.balance < ROSA.balance ? 'span.cash.hit' : 'span.cash', { title: 'Rosa’s bank balance' }, money(S.balance)),
-    h('button', { type: 'button', id: 'mute', 'aria-pressed': String(S.muted), 'aria-label': S.muted ? 'Turn sound on' : 'Turn sound off', onclick() { S.muted = !S.muted; drawBar(); } }, icon(S.muted ? 'mute' : 'bell')),
-    h('span', { id: 'clock' }, clock())));
+  const pips = S.set.mails.map(m => { const b = box(m.id); return h(settled(b) ? (judge(m, b).right ? 'i.y' : 'i.x') : 'i'); });
+  keeping(bar, () => bar.replaceChildren(
+    h('div.score', { id: 'score', role: 'img', 'aria-label': `${n.right} right, ${n.wrong} wrong, ${n.left} to go` }, h('b.yes', null, icon('tick'), String(n.right)), h('b.no', null, icon('close'), String(n.wrong)), h('span.pips', null, pips), h('span.togo', null, n.left + ' to go')),
+    h('div.apps', null, Object.entries(APPS).map(([a, t]) => h('button', { type: 'button', id: 'bar-' + a, title: t, 'aria-label': t, 'aria-pressed': String(front === a), 'data-open': S.wins.some(w => w.app === a) ? '' : null, onclick: () => { const w = S.wins.find(x => x.app === a); if (w && !w.min && front === a) { w.min = true; drawAll(); } else openApp(a); } }, tile(a), a === 'mail' && unread > 0 && h('span.n', { 'aria-label': unread + ' unread' }, String(unread)))),
+      dayDone() && h('button.done', { type: 'button', id: 'finish', onclick: finish }, 'See your report')),
+    h('div.tray', null, h(S.balance < PLAYER.budget ? 'span.cash.hit' : 'span.cash', { title: 'Team budget' }, h('small', null, 'Team budget'), money(S.balance)),
+      h('button', { type: 'button', id: 'mute', 'aria-pressed': String(S.muted), 'aria-label': S.muted ? 'Turn sound on' : 'Turn sound off', onclick() { S.muted = !S.muted; drawBar(); } }, icon(S.muted ? 'mute' : 'bell')),
+      h('span', { id: 'clock' }, clock()))));
 }
 
 const hot = window.claude?.hot;
 hot?.snapshot?.(() => ({ S }));
 const boot = data => {
-  if (data?.S?.set) S = { ...fresh(), ...data.S };
+  if (data?.S?.v === 2 && data.S.set) S = { ...fresh(), ...data.S };
   // A reply that was on its way when the page updated goes back in the box.
   for (const b of Object.values(S.box)) if (b.thread.at(-1)?.who === 'you') b.draft = b.thread.pop().text;
   drawAll();

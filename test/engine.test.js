@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DAY1, ROSA, TACTICS } from '../app/day1.js';
+import { DAY1, PLAYER, TACTICS } from '../app/day1.js';
 import { findLeaks, maskRealNumbers, judge, tally, score, chatTurns, readReply, readCoach, readDay, site } from '../app/engine.js';
 
 test('spots a code however it is typed', () => {
@@ -19,7 +19,7 @@ test('judges each decision', () => {
   const scam = { scam: true }, real = { scam: false };
   assert.deepEqual([judge(scam, { verdict: 'scam' }).right, judge(scam, { verdict: 'safe' }).right, judge(scam, { verdict: 'scam', fell: 'x' }).right], [true, false, false]);
   assert.deepEqual([judge(real, { verdict: 'safe' }).right, judge(real, { verdict: 'scam' }).right, judge(real).right], [true, false, false]);
-  assert.deepEqual(tally([{ id: 'a', scam: true }, { id: 'b', scam: false }], { a: { verdict: 'scam' }, b: { verdict: 'scam' } }, ROSA.balance - 15), { right: 1, total: 2, lost: 15 });
+  assert.deepEqual(tally([{ id: 'a', scam: true }, { id: 'b', scam: false }], { a: { verdict: 'scam' }, b: { verdict: 'scam' } }, PLAYER.budget - 15), { right: 1, total: 2, lost: 15 });
 });
 test('keeps a running score', () => {
   const mails = [{ id: 'a', scam: true }, { id: 'b', scam: true }, { id: 'c', scam: false }, { id: 'd', scam: false }];
@@ -32,11 +32,11 @@ test('replies are checked and keep their text', () => {
   assert.equal(readCoach({ note: 'x' }), null);
 });
 test('conversation turns carry the real text both ways', () => {
-  const mail = DAY1.mails.find(m => m.id === 'accident');
-  const t = chatTurns(mail, [{ who: 'you', text: 'who is this' }, { who: 'them', text: 'its danny', tactic: 'trust', thought: 't' }, { who: 'you', text: 'hm' }]);
+  const mail = DAY1.mails.find(m => m.id === 'boss');
+  const t = chatTurns(mail, [{ who: 'you', text: 'who is this' }, { who: 'them', text: 'its priya', tactic: 'trust', thought: 't' }, { who: 'you', text: 'hm' }]);
   assert.deepEqual(t.map(x => x.role), ['user', 'user', 'assistant', 'user']);
   assert.ok(!JSON.stringify(t).includes('undefined'));
-  assert.ok(t[2].content.includes('its danny'));
+  assert.ok(t[2].content.includes('its priya'));
 });
 test('the first morning is fair', () => {
   assert.equal(DAY1.mails.filter(m => m.scam).length, 4);
@@ -46,9 +46,14 @@ test('the first morning is fair', () => {
     assert.ok(m.address.endsWith('.example'));
     if (m.link) assert.ok(new URL(m.link.url).hostname.endsWith('.example'));
     if (m.scam) assert.ok(TACTICS[m.tactic] && m.loss > 0); else assert.ok(m.missed);
-    const c = DAY1.contacts.find(x => x.name.startsWith(m.org) && x.site);
-    if (c && m.link) assert.equal(site(new URL(m.link.url).hostname) === site(new URL(c.site).hostname), !m.scam, m.id);
+    // The sender and the link must both be right for a real email, and at least one wrong for a scam.
+    const home = m.org === 'Priya Nair' || m.org.startsWith('Northlane') ? 'northlane.example' : site(new URL(DAY1.contacts.find(x => x.name === m.org).site).hostname);
+    const used = [site(m.address.split('@')[1]), m.link && site(new URL(m.link.url).hostname)].filter(Boolean);
+    assert.equal(used.every(d => d === home), !m.scam, m.id);
   }
+});
+test('falling for everything cannot empty the budget', () => {
+  assert.ok(DAY1.mails.reduce((n, m) => n + (m.loss || 0) + (m.fee || 0), 0) < PLAYER.budget);
 });
 test('a generated morning must follow the rules', () => {
   const ok = (over = {}) => ({ org: 'Oak Dental', site: 'https://oakdental.example/', from: 'Oak Dental', address: 'hi@oakdental.example', subject: 'Checkup', body: ['See you Tuesday.'], link: null, scam: false, clues: [{ quote: 'Tuesday', why: 'w' }], phone: 'Yes.', missed: 'm', ...over });
@@ -56,7 +61,7 @@ test('a generated morning must follow the rules', () => {
   const day = readDay([ok(), bad(), bad(), ok({ address: 'a@realbrand.com' }), ok({ address: 'x@other.example' }), bad({ address: 'hi@oakdental.example' }),
     bad({ link: { text: 'Go', url: 'javascript:alert(1)' } }), ok({ clues: [{ quote: 'not in there', why: 'w' }] })]);
   assert.equal(day.mails.length, 3);
-  assert.equal(day.mails[1].loss, 1800);
+  assert.equal(day.mails[1].loss, 3000);
   assert.equal(day.contacts.length, 1);
   assert.equal(readDay([ok()]), null);
   assert.equal(readDay('nope'), null);
