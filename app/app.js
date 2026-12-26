@@ -1,5 +1,5 @@
 import { DAY1, ROSA, TACTICS } from './day1.js';
-import { MAX_REPLIES, money, findLeaks, maskRealNumbers, judge, tally, chatTurns, readReply, coachPrompt, readCoach, nextDayPrompt, readDay, site } from './engine.js';
+import { MAX_REPLIES, money, findLeaks, maskRealNumbers, judge, tally, settled, score, chatTurns, readReply, coachPrompt, readCoach, nextDayPrompt, readDay, site } from './engine.js';
 import { h, icon, tile, ping, unlockSound, marked } from './ui.js';
 
 const desk = document.getElementById('desk'), bar = document.getElementById('bar'), toasts = document.getElementById('toasts');
@@ -16,7 +16,7 @@ let working = '', problemText = '', timer = null, hint = '';
 const mails = () => S.set.mails.slice(0, S.came);
 const mail = id => S.set.mails.find(m => m.id === id);
 const box = id => (S.box[id] ||= { thread: [], draft: '' });
-const undecided = () => mails().filter(m => !box(m.id).verdict).length;
+const undecided = () => mails().filter(m => !settled(box(m.id))).length;
 const dayDone = () => S.came === S.set.mails.length && !undecided();
 
 let sample = null;
@@ -67,20 +67,29 @@ function openMail(id) {
 }
 function decide(id, verdict) {
   const b = box(id), m = mail(id);
-  b.verdict = b.verdict === verdict ? null : verdict;
-  if (b.verdict && !undecided()) S.nextAt = Math.min(S.nextAt, S.t + CLEAR);
-  draw('mail'); drawBar();
+  if (settled(b)) return;
+  b.verdict = verdict;
+  if (!S.muted) ping(judge(m, b).right ? 'right' : 'wrong');
+  if (verdict === 'scam' && m.fee) {
+    spend(`${m.org} late fee`, m.fee);
+    toast('You were charged a late fee', `${money(m.fee)} from ${m.org}.`, 'alert', () => openMail(id));
+  }
+  afterSettling(); draw();
+}
+function afterSettling() {
+  if (!undecided()) S.nextAt = Math.min(S.nextAt, S.t + CLEAR);
+  if (dayDone()) toast('That was the last email', 'See how your morning went.', 'mail', finish);
 }
 function spend(label, amount) { S.balance = Math.round((S.balance - amount) * 100) / 100; S.log.unshift({ label, amount }); }
 function fall(id, how) {
   const b = box(id), m = mail(id), mine = run;
-  if (b.fell || !m.scam) return;
+  if (settled(b) || !m.scam) return;
   b.fell = how;
   setTimeout(() => {
     if (mine !== run) return;
     spend('Transfer to unknown account', m.loss);
-    toast('Your balance just dropped', `${money(m.loss)} left your account.`, 'alert', () => openApp('mail'));
-    draw(); drawBar();
+    toast('Your balance just dropped', `${money(m.loss)} left your account.`, 'alert', () => openMail(id));
+    afterSettling(); draw();
   }, 1600);
 }
 
@@ -120,7 +129,7 @@ async function answer(id, m, b, mine, leaks) {
     else {
       b.thread.push({ who: 'them', ...r });
       if (b.thread.filter(t => t.who === 'you').length >= MAX_REPLIES) { b.over = true; b.thread.push({ who: 'sys', text: 'They have stopped replying.' }); }
-      if (S.screen === 'desk') toast(m.from, 'Re: ' + m.subject, 'mail', () => openMail(id));
+      if (S.screen === 'desk' && !settled(b)) toast(m.from, 'Re: ' + m.subject, 'mail', () => openMail(id));
     }
   } catch (e) {
     if (mine !== run) return;
@@ -133,7 +142,6 @@ async function answer(id, m, b, mine, leaks) {
 
 function finish() {
   run++; pending.clear(); toasts.replaceChildren();
-  for (const m of S.set.mails) if (!m.scam && box(m.id).verdict === 'scam' && m.fee) spend(`${m.org} late fee`, m.fee);
   S.screen = 'report'; S.wins = []; drawAll(); coach();
 }
 async function coach() {
@@ -211,18 +219,17 @@ function windowEl(w, i) {
 }
 
 // ---- Mail ----
-const KEPT = { safe: 'Marked safe', scam: 'Marked scam' };
 function mailView() {
   const m = S.sel && mail(S.sel);
   const inbox = h('nav.inbox', { 'aria-label': 'Inbox' }, mails().length ? [...mails()].reverse().map(x => h(box(x.id).read ? 'button' : 'button.new', {
     type: 'button', id: 'm-' + x.id, 'aria-current': String(x.id === S.sel), onclick: () => openMail(x.id) },
-    h('b', null, x.from), h('span', null, x.subject), box(x.id).verdict && h('span.soft.small', null, KEPT[box(x.id).verdict]))) : h('p.empty', null, 'No new mail yet.'));
+    h('b', null, x.from), h('span', null, x.subject), settled(box(x.id)) && h(judge(x, box(x.id)).right ? 'span.r' : 'span.w', null, judge(x, box(x.id)).label))) : h('p.empty', null, 'No new mail yet.'));
   if (!m) return h('div.mailapp', null, inbox, h('div.read', null, h('p.empty', null, 'Choose an email to read it.')));
-  const b = box(m.id), busy = pending.has(m.id);
+  const b = box(m.id), busy = pending.has(m.id), done = settled(b), j = done && judge(m, b);
   const status = h('div.status', { id: 'status' }, hint);
   const show = () => { b.hovered = true; hint = 'Opens ' + m.link.url; status.textContent = hint; };
   let touch = false;
-  const link = m.link && h('button.link', { type: 'button', id: 'link', onpointerenter: e => { if (e.pointerType === 'mouse') show(); }, onfocus: e => { if (e.target.matches(':focus-visible')) show(); },
+  const link = m.link && h('button.link', { type: 'button', id: 'link', disabled: done, onpointerenter: e => { if (e.pointerType === 'mouse') show(); }, onfocus: e => { if (e.target.matches(':focus-visible')) show(); },
     onpointerleave: e => { if (e.pointerType === 'mouse') { hint = ''; status.textContent = ''; } }, onpointerdown: e => { touch = e.pointerType !== 'mouse'; },
     onclick() { if (touch && !hint) { show(); status.textContent = hint + ' (tap the link again to open it)'; return; } S.url = m.link.url; b.opened = true; openApp('web'); } }, m.link.text);
   const field = h('input', { id: 'reply', value: b.draft, maxlength: 600, autocomplete: 'off', placeholder: 'Write back as Rosa', 'aria-label': 'Your reply', oninput: e => { b.draft = e.target.value; } });
@@ -234,18 +241,17 @@ function mailView() {
         b.sender && h('span.addr', null, m.address)),
       m.body.map(p => h('p', null, p)), link && h('div', null, link),
       (b.replying || b.thread.length > 0) && h('div.thread', { 'aria-label': 'Conversation' }, b.thread.map(t => h('div.' + t.who, null, t.text)), busy && h('div.them.soft', null, `${m.from} is writing…`)),
-      b.replying && !b.over && h('div.reply', null,
+      b.replying && !b.over && !done && h('div.reply', null,
         h('form', { onsubmit(e) { e.preventDefault(); reply(m.id, field.value); } }, field, h('button.btn.go', { disabled: busy }, 'Send')),
         h('p.soft.small', null, 'Rosa’s made-up details, if you decide to share one:'),
         h('div.chips', null, ROSA.details.map(d => h('button', { type: 'button', onclick() { b.draft = (field.value.trimEnd() + ' ' + d.value).trimStart(); field.value = b.draft; field.focus(); } }, `${d.label}: ${d.value}`)),
           m.chat?.pay && h('button', { type: 'button', id: 'pay', disabled: busy, onclick: () => sendMoney(m.id) }, `Send ${money(m.chat.pay)}`))),
       b.note && h('p.tip', { role: 'status' }, b.note)),
     status,
-    h('div.decide', null,
-      h(b.verdict === 'safe' ? 'button.btn.good' : 'button.btn', { type: 'button', id: 'safe', 'aria-pressed': String(b.verdict === 'safe'), onclick: () => decide(m.id, 'safe') }, 'It’s real'),
-      h(b.verdict === 'scam' ? 'button.btn.bad' : 'button.btn', { type: 'button', id: 'scam', 'aria-pressed': String(b.verdict === 'scam'), onclick: () => decide(m.id, 'scam') }, 'It’s a scam'),
-      !b.replying && h('button.btn', { type: 'button', id: 'write', onclick() { b.replying = true; draw('mail'); document.getElementById('reply')?.focus(); } }, 'Reply'),
-      dayDone() && h('button.btn.go', { type: 'button', id: 'finish', onclick: finish }, 'Finish the morning'))));
+    done ? h(j.right ? 'div.verdict.yes' : 'div.verdict.no', { role: 'status' }, h('b', null, `${j.right ? 'Right' : 'Wrong'}. This was ${m.scam ? 'a scam' : 'real'}.`), h('span', null, m.clues[0].why)) : h('div.decide', null,
+      h('button.btn', { type: 'button', id: 'safe', onclick: () => decide(m.id, 'safe') }, 'It’s real'),
+      h('button.btn', { type: 'button', id: 'scam', onclick: () => decide(m.id, 'scam') }, 'It’s a scam'),
+      !b.replying && h('button.btn', { type: 'button', id: 'write', onclick() { b.replying = true; draw('mail'); document.getElementById('reply')?.focus(); } }, 'Reply'))));
 }
 
 // ---- Browser ----
@@ -341,9 +347,12 @@ function drawAll() {
 function drawClock() { const c = document.getElementById('clock'); if (c) c.textContent = clock(); }
 function drawBar() {
   bar.hidden = S.screen !== 'desk';
+  const n = score(S.set.mails, S.box);
   const front = S.wins.findLast(w => !w.min)?.app, unread = mails().filter(m => !box(m.id).read).length;
   keeping(bar, () => bar.replaceChildren(...Object.entries(APPS).map(([a, n]) => h('button', { type: 'button', id: 'bar-' + a, 'aria-label': n, 'aria-pressed': String(front === a), onclick: () => { const w = S.wins.find(x => x.app === a); if (w && !w.min && front === a) { w.min = true; drawAll(); } else openApp(a); } }, icon(a), h('span', null, n), a === 'mail' && unread > 0 && h('span.n', { 'aria-label': unread + ' unread' }, String(unread)))),
-    h('span.gap'), h(S.balance < ROSA.balance ? 'span.cash.hit' : 'span.cash', { title: 'Rosa’s bank balance' }, money(S.balance)),
+    ...(dayDone() ? [h('button.done', { type: 'button', id: 'finish', onclick: finish }, 'See your report')] : []),
+    h('span.gap'), h('span.score', { id: 'score', role: 'img', 'aria-label': `${n.right} right, ${n.wrong} wrong, ${n.left} to go` }, h('b.yes', null, '✓ ' + n.right), h('b.no', null, '✕ ' + n.wrong), h('span.togo', null, n.left + ' to go')),
+    h(S.balance < ROSA.balance ? 'span.cash.hit' : 'span.cash', { title: 'Rosa’s bank balance' }, money(S.balance)),
     h('button', { type: 'button', id: 'mute', 'aria-pressed': String(S.muted), 'aria-label': S.muted ? 'Turn sound on' : 'Turn sound off', onclick() { S.muted = !S.muted; drawBar(); } }, icon(S.muted ? 'mute' : 'bell')),
     h('span', { id: 'clock' }, clock())));
 }

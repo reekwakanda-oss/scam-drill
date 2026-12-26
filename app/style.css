@@ -14,8 +14,6 @@ button,input{font:inherit;color:inherit}button{cursor:pointer}button:disabled{cu
 :focus-visible{outline:3px solid #1673e6;outline-offset:2px}
 .btn{min-height:44px;padding:8px 18px;border-radius:9px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-weight:700}
 .btn.go{background:var(--bus);border-color:var(--bus);color:#1d2433}
-.btn.bad{background:var(--bad);border-color:var(--bad);color:light-dark(#fff,#2b0b08)}
-.btn.good{background:var(--ok);border-color:var(--ok);color:light-dark(#fff,#062415)}
 a{color:var(--link)}
 .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 .soft{color:var(--soft)}.small{font-size:14px}.stack{display:grid;gap:12px;align-content:start}
@@ -53,6 +51,9 @@ a{color:var(--link)}
 .link{border:0;background:none;padding:6px 0;color:var(--link);text-decoration:underline;font-weight:700;text-align:left;overflow-wrap:anywhere}
 .status{min-height:32px;padding:5px 14px;font-size:14px;background:var(--pane);border-top:1px solid var(--line);overflow-wrap:anywhere}
 .decide{display:flex;flex-wrap:wrap;gap:9px;padding:11px 14px;border-top:1px solid var(--line)}
+.verdict{display:grid;gap:3px;padding:12px 16px}.verdict b{font-size:18px}.verdict.yes{background:var(--ok);color:light-dark(#fff,#062415)}.verdict.no{background:var(--bad);color:light-dark(#fff,#2b0b08)}
+.link:disabled{opacity:1}
+.inbox .r,.inbox .w{font-size:14px;font-weight:700}.r{color:var(--ok)}.w{color:var(--bad)}
 .thread{display:grid;gap:10px;border-top:1px solid var(--line);padding-top:14px}
 .thread div{padding:10px 14px;border-radius:10px;background:var(--pane);max-width:92%;overflow-wrap:anywhere;white-space:pre-wrap}
 .thread .you{background:light-dark(#fff3cf,#4b3d14);justify-self:end}
@@ -79,7 +80,7 @@ a{color:var(--link)}
 #bar button{min-height:44px;border:0;border-radius:9px;background:none;padding:4px 13px;font-weight:700;display:flex;gap:8px;align-items:center}
 #bar button:hover,#bar button[aria-pressed=true]{background:#ffffff26}
 #bar svg{width:22px;height:22px}#bar .n{background:var(--bus);color:#1d2433;border-radius:99px;padding:0 8px;font-size:14px}
-#bar .gap{flex:1}#bar .cash{font-weight:700;white-space:nowrap}#bar .cash.hit{color:#ffb0a8}
+#bar .gap{flex:1}#bar .done{background:var(--bus);color:#1d2433}.score{display:flex;gap:6px;align-items:center;white-space:nowrap;margin-right:10px}.score b{padding:3px 10px;border-radius:8px}.score .yes{background:#12693d}.score .no{background:#b3261e}.score .togo{margin-left:4px}#bar .cash{font-weight:700;white-space:nowrap}#bar .cash.hit{color:#ffb0a8}
 
 .lock{position:absolute;inset:0;overflow:auto;padding:clamp(20px,5vh,64px) max(5vw,16px)}
 .card{background:var(--bg);border-radius:18px;padding:clamp(22px,4vw,38px);max-width:540px;box-shadow:0 22px 60px #0b142b55;display:grid;gap:17px}
@@ -92,7 +93,7 @@ a{color:var(--link)}
 .cases{display:grid;gap:12px;max-width:940px}
 details{border:1px solid var(--line);border-radius:12px;padding:0 18px}
 summary{cursor:pointer;padding:14px 0;display:flex;flex-wrap:wrap;gap:4px 14px;align-items:baseline;list-style-position:inside}
-summary b{flex:1 1 230px;font-size:18px}summary .r{color:var(--ok);font-weight:700}summary .w{color:var(--bad);font-weight:700}
+summary b{flex:1 1 230px;font-size:18px}summary .r,summary .w{font-weight:700}
 .case{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px 32px;padding:4px 0 20px}
 mark{background:var(--mark);color:inherit;border-radius:3px;padding:1px 2px}
 .why{display:grid;gap:13px;align-content:start}.why q{font-weight:700;quotes:none;background:var(--mark);padding:1px 4px;border-radius:3px;overflow-wrap:anywhere}
@@ -102,7 +103,7 @@ mark{background:var(--mark);color:inherit;border-radius:3px;padding:1px 2px}
 @media(max-width:820px){
   .win{inset:0!important;width:auto!important;height:auto!important;border-radius:0}.win>header{cursor:default}.max{display:none}
   .mailapp{grid-template-columns:minmax(0,1fr)}.mailapp.open .inbox,.mailapp:not(.open) .read{display:none}
-  #bar button span:not(.n){display:none}#bar button{padding:4px 10px}#toasts{bottom:auto;top:10px;right:14px}
+  #bar button span:not(.n){display:none}#bar button{padding:4px 8px}#bar{gap:3px;padding:6px 8px}#clock,.togo{display:none}#bar .done{padding:4px 10px}.score{gap:4px;margin-right:4px}.score b{padding:3px 6px}#toasts{bottom:auto;top:10px;right:14px}
   .case{grid-template-columns:minmax(0,1fr)}
 }
 @media(min-width:821px){.back{display:none}}

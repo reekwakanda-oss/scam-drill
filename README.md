@@ -16,6 +16,7 @@ People reported losing $3.5 billion to imposter scams in the US in 2025, across 
 - **Check before you decide.** Show the sender's address, see where a link really goes, look at the bank's real site, or call a number Rosa already has.
 - **Real emails matter too.** Half of the first inbox is genuine, including one that is truly urgent. Calling everything a scam is a losing strategy.
 - **Scammers write back.** Reply to one and it adapts to what you say.
+- **A running score.** You find out straight away whether each call was right, with the full explanation in the report.
 - **A new inbox each day,** written around whatever fooled you.
 
 ## How it uses AI

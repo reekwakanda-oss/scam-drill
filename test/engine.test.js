@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DAY1, ROSA, TACTICS } from '../app/day1.js';
-import { findLeaks, maskRealNumbers, judge, tally, chatTurns, readReply, readCoach, readDay, site } from '../app/engine.js';
+import { findLeaks, maskRealNumbers, judge, tally, score, chatTurns, readReply, readCoach, readDay, site } from '../app/engine.js';
 
 test('spots a code however it is typed', () => {
   for (const t of ['482913', 'its 482 913', '4-8-2-9-1-3', 'four eight two nine one three', 'Four, eight, two, nine, one, three.'])
@@ -20,6 +20,10 @@ test('judges each decision', () => {
   assert.deepEqual([judge(scam, { verdict: 'scam' }).right, judge(scam, { verdict: 'safe' }).right, judge(scam, { verdict: 'scam', fell: 'x' }).right], [true, false, false]);
   assert.deepEqual([judge(real, { verdict: 'safe' }).right, judge(real, { verdict: 'scam' }).right, judge(real).right], [true, false, false]);
   assert.deepEqual(tally([{ id: 'a', scam: true }, { id: 'b', scam: false }], { a: { verdict: 'scam' }, b: { verdict: 'scam' } }, ROSA.balance - 15), { right: 1, total: 2, lost: 15 });
+});
+test('keeps a running score', () => {
+  const mails = [{ id: 'a', scam: true }, { id: 'b', scam: true }, { id: 'c', scam: false }, { id: 'd', scam: false }];
+  assert.deepEqual(score(mails, { a: { verdict: 'scam' }, b: { fell: 'x' }, d: { read: true } }), { right: 1, wrong: 1, left: 2 });
 });
 test('replies are checked and keep their text', () => {
   assert.equal(readReply({ tactic: 'fear' }), null);

@@ -33,7 +33,7 @@ let audio;
 export function unlockSound() { try { audio ||= new AudioContext(); audio.resume(); } catch { /* no audio here */ } }
 export function ping(kind) {
   if (!audio) return;
-  const notes = kind === 'alert' ? [[196, 0], [147, .16]] : [[784, 0], [1175, .11]];
+  const notes = kind === 'alert' ? [[196, 0], [147, .16]] : kind === 'right' ? [[659, 0], [988, .09]] : kind === 'wrong' ? [[262, 0]] : [[784, 0], [1175, .11]];
   for (const [hz, at] of notes) {
     const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + at;
     o.type = 'sine'; o.frequency.value = hz;

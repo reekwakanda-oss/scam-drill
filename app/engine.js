@@ -37,9 +37,15 @@ export function maskRealNumbers(text, details = ROSA.details) {
 // ---- how a morning went ----
 export function judge(mail, box = {}) {
   const right = box.verdict === (mail.scam ? 'scam' : 'safe');
-  if (mail.scam && box.fell) return { right: false, label: right ? 'Caught too late' : 'You fell for it' };
+  if (mail.scam && box.fell) return { right: false, label: 'You fell for it' };
   if (mail.scam) return right ? { right, label: 'Scam caught' } : { right, label: 'Scam missed' };
   return right ? { right, label: 'Correctly kept' } : { right, label: 'This one was real' };
+}
+// An email is settled once it is marked, or once the scam has worked.
+export const settled = box => !!(box?.verdict || box?.fell);
+export function score(mails, boxes) {
+  const done = mails.filter(m => settled(boxes[m.id])), right = done.filter(m => judge(m, boxes[m.id]).right).length;
+  return { right, wrong: done.length - right, left: mails.length - done.length };
 }
 export function tally(mails, boxes, balance, start = ROSA.balance) {
   const right = mails.filter(m => judge(m, boxes[m.id]).right).length;
@@ -108,7 +114,7 @@ export function readReply(raw) {
 // ---- the coach's note ----
 const history = (mails, boxes) => mails.map(m => {
   const b = boxes[m.id] || {}, talk = (b.thread || []).map(t => `   ${t.who === 'them' ? 'SENDER' : 'PLAYER'}: ${t.text}`).join('\n');
-  return `- "${m.subject}" from ${m.from} <${m.address}>: ${m.scam ? `SCAM (${TACTICS[m.tactic]})` : 'REAL'}. Marked ${b.verdict || 'nothing'}. Result: ${judge(m, b).label}.`
+  return `- "${m.subject}" from ${m.from} <${m.address}>: ${m.scam ? `SCAM (${TACTICS[m.tactic]})` : 'REAL'}. ${b.verdict ? `Marked ${b.verdict}.` : ''} Result: ${judge(m, b).label}.`
     + `${b.fell ? ` Lost money: ${b.fell}.` : ''}${b.sender ? ' Checked the sender address.' : ''}${b.hovered ? ' Looked at where the link goes.' : ''}${talk ? '\n' + talk : ''}`;
 }).join('\n');
 
