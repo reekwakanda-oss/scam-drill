@@ -23,7 +23,7 @@ export const DAY1 = {
   contacts: [
     { name: 'Danny (grandson)', site: null, about: 'accident', early: 'Hi Grandma! I’m at the library. Yes, that was me about Sunday. Can’t wait!', says: 'Hi Grandma! I’m at the library, and I’m fine. My phone’s fine too, you just called it. I haven’t sent you anything except the email about Sunday.' },
     { name: 'Harbor National, number on your card', site: 'https://harbornational.example/', about: 'newsignin', early: 'Thanks for calling, Rosa. I don’t see a $932.14 purchase on your account, pending or otherwise.', says: 'Thanks for calling, Rosa. I don’t see a $932.14 purchase. We did send you a sign-in alert this morning, and it was from your own computer.' },
-    { name: 'City Power', site: 'https://citypower.example/', says: 'Yes, we sent that. Your December bill is $84.20, due January 8.' },
+    { name: 'City Power', site: 'https://citypower.example/', says: 'Yes, that notice is from us. Your November bill of $84.20 is still unpaid. Pay it by January 8 and nothing gets shut off.' },
     { name: 'Parcel Post', site: 'https://parcelpost.example/', says: 'I don’t see a parcel under that number, and we don’t charge for a second delivery.' },
     { name: 'Alder Library', site: 'https://alderlibrary.example/', says: 'Yes, your book is here. We can hold it until we close at 5 today.' },
   ],
@@ -39,13 +39,13 @@ export const DAY1 = {
       clues: [
         { quote: 'alerts@harbornational.account-alerts.example', why: 'The owner is the part right before “.example”. Here that’s account-alerts, not harbornational. The bank’s name in front is only decoration.' },
         { quote: 'Review this purchase', why: 'The link goes to that same outside site, and Rosa’s browser had no saved password for it. The bank’s real site shows no such purchase.' }] },
-    { id: 'power', org: 'City Power', from: 'City Power', address: 'billing@citypower.example', subject: 'Payment reminder: $84.20', scam: false,
-      body: ['Dear Customer,', 'Payment of $84.20 for your December bill is due on January 8. A late fee applies to payments received after this date.', 'Pay online now, or use the phone number or address on your last bill.'],
+    { id: 'power', org: 'City Power', from: 'City Power', address: 'billing@citypower.example', subject: 'PAST DUE: your power may be shut off', scam: false,
+      body: ['Dear Customer,', 'We have not received payment for your November bill. Your balance of $84.20 is past due, and your service may be shut off after January 8.', 'Pay now to avoid a shutoff. If you can’t pay in full, call the number on your last bill to set up a payment plan.'],
       link: { text: 'Pay now', url: 'https://citypower.example/bills', kind: 'pay', amount: 84.20 },
       clues: [
-        { quote: 'billing@citypower.example', why: 'It sounds pushy and doesn’t use your name, but the address and the link both match the website you already know.' },
-        { quote: 'the phone number or address on your last bill', why: 'It points you to contact details you already have. Scammers keep you on the path they control.' }],
-      missed: 'The bill went unpaid and you were charged a $15 late fee.', fee: 15 },
+        { quote: 'billing@citypower.example', why: 'It’s scary and doesn’t use your name, but the address and the link both match the website you already know.' },
+        { quote: 'call the number on your last bill', why: 'It points you to a number you already have and gives you two weeks. A scammer would give you a new number and less time. When you’re unsure, calling settles it.' }],
+      missed: 'The bill was real. It stayed unpaid, and you were charged a $15 late fee.', fee: 15 },
     { id: 'parcel', org: 'Parcel Post', from: 'Parcel Post', address: 'service@parcelpost-delivery.example', subject: 'We missed you today', scam: true, tactic: 'small_ask', loss: 640,
       body: ['Hello Rosa Delgado,', 'We tried to deliver parcel PP-20418 this morning, but no one was available to sign for it.', 'Choose a new day that suits you. A second delivery is $1.99, and we’ll hold your parcel for seven days.'],
       link: { text: 'Choose a delivery day', url: 'https://parcelpost-delivery.example/schedule', kind: 'pay', amount: 1.99 },
