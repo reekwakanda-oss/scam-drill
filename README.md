@@ -54,6 +54,7 @@ There is nothing to install and there are no API keys. The first morning is play
 | `app/engine.js` | Scoring, leak detection, prompts and checks on model output |
 | `app/app.js` | Game state and the desktop, mail, browser, phone and report screens |
 | `app/ui.js` | Small helpers for elements, icons and sound |
+| `app/wallpaper*.jpg` | Original wallpapers, generated for this project |
 | `test/` | Tests for the rules and the content |
 
 Written with help from Claude Code.
